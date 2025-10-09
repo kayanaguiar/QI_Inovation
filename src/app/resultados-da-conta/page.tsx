@@ -5,7 +5,10 @@ import { useSearchParams } from 'next/navigation';
 import { Brain, ArrowLeft, Trophy, Calendar } from 'lucide-react';
 import Link from 'next/link';
 
-// Componente principal que usa Suspense para aguardar os parâmetros da URL
+// CORREÇÃO: Definindo um tipo para os objetos de resultado
+type Result = Record<string, string>;
+
+// Componente principal que usa Suspense
 export default function ResultadosDaContaPage() {
   return (
     <Suspense fallback={<LoadingState />}>
@@ -20,7 +23,7 @@ function ResultadosContent() {
   const token = searchParams.get('token');
   
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
-  const [results, setResults] = useState<any[]>([]);
+  const [results, setResults] = useState<Result[]>([]); // CORREÇÃO: Usando o tipo Result
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -43,17 +46,22 @@ function ResultadosContent() {
         if (!response.ok || !data.success) {
           throw new Error(data.error || 'Não foi possível buscar seus resultados.');
         }
-
-        const sortedResults = data.results.sort((a: any, b: any) => 
-          new Date(a.Data).getTime() - new Date(b.Data).getTime()
+        
+        // CORREÇÃO: Ordenando os resultados por data aqui
+        const sortedResults = data.results.sort((a: Result, b: Result) => 
+          new Date(b.Data).getTime() - new Date(a.Data).getTime() // Mais recentes primeiro
         );
 
         setResults(sortedResults);
         setStatus('success');
 
-      } catch (error: any) {
+      } catch (error: unknown) { // CORREÇÃO: 'any' para 'unknown'
+        if (error instanceof Error) {
+            setMessage(error.message);
+        } else {
+            setMessage('Ocorreu um erro desconhecido');
+        }
         setStatus('error');
-        setMessage(error.message);
       }
     };
 
@@ -78,10 +86,10 @@ function ResultadosContent() {
         {status === 'success' && (
           <div className="space-y-6">
             {results.length > 0 ? (
-              results.map((result, index) => (
+              results.map((result: Result, index: number) => ( // CORREÇÃO: Adicionando tipos
                 <Link 
-                  key={index}
-                  href={`/resultado/${result.ID_do_Quiz}`} // Link para o resultado individual (próximo passo)
+                  key={result.ID_do_Quiz || index}
+                  href={`/resultado/${result.ID_do_Quiz}`}
                   className="block bg-white/5 border border-white/10 rounded-2xl p-6 hover:bg-white/10 transition-colors"
                 >
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -121,7 +129,7 @@ function ResultadosContent() {
   );
 }
 
-// Componentes auxiliares para os estados da página
+// Componentes auxiliares (Header, LoadingState, ErrorState)
 function Header() {
   return (
     <header className="border-b border-white/10 bg-black/20 backdrop-blur-sm">
@@ -144,11 +152,7 @@ function Header() {
 }
 
 function LoadingState({ isPageContent = false } : { isPageContent?: boolean }) {
-  // A forma correta: definimos a classe dinamicamente, mas o componente é sempre um <div>
-  const wrapperClassName = isPageContent 
-    ? "" 
-    : "min-h-screen bg-[#0F1222] flex items-center justify-center";
-  
+  const wrapperClassName = isPageContent ? "" : "min-h-screen bg-[#0F1222] flex items-center justify-center";
   return (
     <div className={wrapperClassName}>
       <div className="text-center">
