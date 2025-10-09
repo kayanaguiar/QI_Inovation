@@ -4,15 +4,10 @@ import { useEffect, useState, useMemo } from 'react';
 
 type Result = Record<string, string>;
 
-// NOVO COMPONENTE para renderizar o status com cores
 function StatusBadge({ status }: { status: string }) {
   const isPaid = status === 'PAGO';
-  
   const baseClasses = "px-2.5 py-1 text-xs font-semibold rounded-full inline-block";
-  const colorClasses = isPaid
-    ? "bg-green-500/20 text-green-400"
-    : "bg-yellow-500/20 text-yellow-400";
-  
+  const colorClasses = isPaid ? "bg-green-500/20 text-green-400" : "bg-yellow-500/20 text-yellow-400";
   const text = isPaid ? 'Pago' : 'Pendente';
 
   return (
@@ -22,11 +17,11 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-export default function Dashboard() {
+export default function DashboardTable() {
   const [results, setResults] = useState<Result[]>([]);
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [error, setError] = useState('');
-  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'ascending' | 'descending' } | null>({ key: 'Data', direction: 'descending' });
+  const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'ascending' | 'descending' } | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -38,8 +33,12 @@ export default function Dashboard() {
         }
         setResults(data.data);
         setStatus('success');
-      } catch (err: any) {
-        setError(err.message);
+      } catch (err: unknown) { // CORREÇÃO de tipo
+        if (err instanceof Error) {
+            setError(err.message);
+        } else {
+            setError('Ocorreu um erro desconhecido');
+        }
         setStatus('error');
       }
     };
@@ -47,7 +46,8 @@ export default function Dashboard() {
   }, []);
 
   const sortedResults = useMemo(() => {
-    let sortableItems = [...results];
+    // CORREÇÃO: 'let' trocado por 'const'
+    const sortableItems = [...results];
     if (sortConfig !== null) {
       sortableItems.sort((a, b) => {
         if (a[sortConfig.key] < b[sortConfig.key]) {
@@ -97,7 +97,6 @@ export default function Dashboard() {
             <tr key={result.ID_do_Quiz || index} className="border-b border-white/10 hover:bg-white/5">
               {headers.map((header) => (
                 <td key={header} className="px-6 py-4 whitespace-nowrap">
-                  {/* MUDANÇA AQUI: Usa o StatusBadge para a coluna 'Status' */}
                   {header === 'Status' ? (
                     <StatusBadge status={result[header]} />
                   ) : (
