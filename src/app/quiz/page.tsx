@@ -42,16 +42,14 @@ export default function QuizPage() {
 
   const handleFinishQuiz = useCallback(() => {
     if (questions.length === 0) return;
-
-    // --- CORREÇÃO AQUI ---
-    const correctAnswers = quizState.answers.reduce((count, answer, index) => {
-      const question = questions[index];
-      // A lógica foi reescrita de forma mais explícita
+    let correctAnswers = 0;
+    for (let i = 0; i < quizState.answers.length; i++) {
+      const answer = quizState.answers[i];
+      const question = questions[i];
       if (question && answer !== null && answer === question.correctIndex) {
-        return count + 1;
+        correctAnswers++;
       }
-      return count;
-    }, 0);
+    }
     
     const qiScore = calculateQI(correctAnswers);
     const percentile = getPercentile(correctAnswers);
