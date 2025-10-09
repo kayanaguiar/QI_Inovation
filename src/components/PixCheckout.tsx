@@ -40,7 +40,7 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
         }
         setPixData(data);
         setStatus('generated');
-      } catch (err: unknown) { // CORREÇÃO: 'any' para 'unknown'
+      } catch (err: unknown) {
         if (err instanceof Error) {
           setError(err.message);
         } else {
@@ -49,7 +49,6 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
         setStatus('error');
       }
     };
-    // Previne a geração de PIX com valor zero ou negativo
     if (amount > 0) {
       generatePix();
     }

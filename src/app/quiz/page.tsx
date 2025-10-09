@@ -16,40 +16,32 @@ const QUESTIONS_PER_BLOCK = 5;
 
 export default function QuizPage() {
   const router = useRouter();
-  
-  // --- MUDANÇA 1: Inicializa as perguntas como um array vazio ---
   const [questions, setQuestions] = useState<Question[]>([]);
-  
   const [quizState, setQuizState] = useState<QuizState>({
     currentQuestion: 0,
     answers: new Array(35).fill(null),
     timeRemaining: BLOCK_TIME,
-    currentCategory: 'logic', // Define um valor padrão
+    currentCategory: 'logic',
     skipsUsed: {},
     startTime: new Date()
   });
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
-  // --- MUDANÇA 2: Embaralha as perguntas apenas no lado do cliente ---
   useEffect(() => {
     const shuffledQuestions = getShuffledQuestions();
     setQuestions(shuffledQuestions);
-    // Atualiza a categoria inicial com base na primeira pergunta real
-    setQuizState(prev => ({
-      ...prev,
-      currentCategory: shuffledQuestions[0]?.category || 'logic'
-    }));
-  }, []); // O array vazio [] garante que isso rode apenas uma vez, no cliente.
+    if (shuffledQuestions.length > 0) {
+      setQuizState(prev => ({ ...prev, currentCategory: shuffledQuestions[0].category }));
+    }
+  }, []);
   
-  // O resto do código continua como estava, mas agora depende de 'questions' estar preenchido
   const currentQuestion = questions[quizState.currentQuestion];
-  const currentBlock = Math.floor(quizState.currentQuestion / QUESTIONS_PER_BLOCK);
-  const isLastQuestion = quizState.currentQuestion === (questions.length > 0 ? questions.length - 1 : 0);
+  const currentBlock = currentQuestion ? Math.floor(quizState.currentQuestion / QUESTIONS_PER_BLOCK) : 0;
+  const isLastQuestion = questions.length > 0 && quizState.currentQuestion === questions.length - 1;
   const canSkip = currentQuestion && (quizState.skipsUsed[currentQuestion.category] || 0) < 1;
 
-  // --- INÍCIO DAS FUNÇÕES (ORDEM CORRIGIDA) ---
-  
   const handleFinishQuiz = useCallback(() => {
+    if (questions.length === 0) return;
     const correctAnswers = quizState.answers.reduce((count, answer, index) => {
       return questions[index] && answer === questions[index].correctIndex ? count + 1 : count;
     }, 0);
@@ -58,13 +50,16 @@ export default function QuizPage() {
     const percentile = getPercentile(correctAnswers);
     const categoryScores = getCategoryScores(quizState.answers, questions);
     
+    // CORREÇÃO: 'let' trocado para 'const'
     const results = {
       id: Date.now().toString(),
       scoreRaw: correctAnswers,
       qiEstimated: qiScore,
       percentile,
       categoryScores,
-      finishedAt: new Date()
+      finishedAt: new Date(),
+      paid: false,
+      price: Number(process.env.NEXT_PUBLIC_APP_PRICE) || 2,
     };
     
     localStorage.setItem('quizResults', JSON.stringify(results));
@@ -75,10 +70,7 @@ export default function QuizPage() {
     if (isLastQuestion) {
       handleFinishQuiz();
     } else {
-      setQuizState(prev => ({
-        ...prev,
-        currentQuestion: prev.currentQuestion + 1
-      }));
+      setQuizState(prev => ({ ...prev, currentQuestion: prev.currentQuestion + 1 }));
     }
   }, [isLastQuestion, handleFinishQuiz]);
   
@@ -92,24 +84,16 @@ export default function QuizPage() {
   };
   
   const handleSkip = () => {
-    if (!canSkip) return;
+    if (!canSkip || !currentQuestion) return;
     setQuizState(prev => ({
       ...prev,
-      skipsUsed: {
-        ...prev.skipsUsed,
-        [prev.currentCategory]: (prev.skipsUsed[prev.currentCategory] || 0) + 1
-      }
+      skipsUsed: { ...prev.skipsUsed, [currentQuestion.category]: (prev.skipsUsed[currentQuestion.category] || 0) + 1 }
     }));
     handleNextQuestion();
   };
   
-  const handleExit = () => {
-    router.push('/');
-  };
+  const handleExit = () => router.push('/');
 
-  // --- FIM DAS FUNÇÕES ---
-
-  // Timer effect
   useEffect(() => {
     if (quizState.timeRemaining <= 0) {
       handleNextQuestion();
@@ -121,15 +105,14 @@ export default function QuizPage() {
     return () => clearInterval(timer);
   }, [quizState.timeRemaining, handleNextQuestion]);
   
-  // Reset timer when changing blocks
   useEffect(() => {
-    const newCategory = questions[quizState.currentQuestion]?.category;
-    if (newCategory && newCategory !== quizState.currentCategory) {
+    if (!currentQuestion) return;
+    const newCategory = currentQuestion.category;
+    if (newCategory !== quizState.currentCategory) {
       setQuizState(prev => ({ ...prev, currentCategory: newCategory, timeRemaining: BLOCK_TIME }));
     }
-  }, [quizState.currentQuestion, questions, quizState.currentCategory]);
+  }, [quizState.currentQuestion, currentQuestion, quizState.currentCategory]);
   
-  // Keyboard navigation
   useEffect(() => {
     const handleKeyPress = (e: KeyboardEvent) => {
       const key = parseInt(e.key);
@@ -144,7 +127,7 @@ export default function QuizPage() {
     return () => window.removeEventListener('keydown', handleKeyPress);
   }, [currentQuestion, quizState.answers, quizState.currentQuestion, handleNextQuestion]);
   
-  if (!currentQuestion) {
+  if (questions.length === 0 || !currentQuestion) {
     return (
       <div className="min-h-screen bg-[#0F1222] flex items-center justify-center">
         <div className="text-center">
