@@ -1,6 +1,8 @@
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
+import jwt from 'jsonwebtoken';
 
 interface Payload {
   quizId: string;
@@ -16,13 +18,15 @@ export async function POST(request: Request) {
     }
 
     const filePath = path.join(process.cwd(), 'data', 'results.csv');
+
     const fileContent = await fs.readFile(filePath, 'utf-8');
     const rows = fileContent.split('\n');
 
-    const header = rows[0].split(',');
+    const headerRow = rows[0];
+    const header = headerRow.split(',').map(h => h.trim());
     const idIndex = header.findIndex(h => h.trim() === 'ID_do_Quiz');
     const statusIndex = header.findIndex(h => h.trim() === 'Status');
-    const emailIndex = header.findIndex(h => h.trim() === 'Email'); // Para uso futuro no e-mail
+    const emailIndex = header.findIndex(h => h.trim() === 'Email');
 
     if (idIndex === -1 || statusIndex === -1 || emailIndex === -1) {
       throw new Error('Cabeçalho do CSV inválido ou não encontrado.');
@@ -30,33 +34,28 @@ export async function POST(request: Request) {
 
     let userFound = false;
     let userEmail = '';
-    let quizResults = {}; // Para uso futuro no e-mail
-
-    for (let i = 1; i < rows.length; i++) {
-      if (rows[i].trim() === '') continue;
-
-      const columns = rows[i].split(',');
+    
+    // CORREÇÃO: 'let' trocado para 'const', pois a variável não é reatribuída.
+    const updatedRows = rows.map(row => {
+      if (row.trim() === '') return row;
+      const columns = row.split(',');
       if (columns[idIndex] && columns[idIndex].trim() === quizId) {
         columns[statusIndex] = 'PAGO';
-        rows[i] = columns.join(',');
         userFound = true;
-        
-        // Guarda o e-mail e os resultados para o envio futuro
         userEmail = columns[emailIndex].trim();
-        // quizResults = { ... } // Poderíamos montar o objeto de resultados aqui
-        
-        break; 
+        return columns.join(',');
       }
-    }
+      return row;
+    });
 
     if (!userFound) {
       return NextResponse.json({ success: false, error: 'ID do Quiz não encontrado no registro.' }, { status: 404 });
     }
 
-    const updatedContent = rows.join('\n');
+    const updatedContent = updatedRows.join('\n');
     await fs.writeFile(filePath, updatedContent);
-
-    // ========================================================================
+    
+     // ========================================================================
     // TODO: LÓGICA DE ENVIO DE E-MAIL (A SER IMPLEMENTADA NO FUTURO)
     // ========================================================================
     // Quando você tiver o domínio e a conta no Resend, o código entrará aqui.
@@ -73,11 +72,15 @@ export async function POST(request: Request) {
     //   html: '<h1>Seu QI é: ...</h1>' // Aqui construiremos um e-mail bonito
     // });
     // ========================================================================
-
+    
     return NextResponse.json({ success: true, message: 'Status atualizado para PAGO.' });
 
   } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+       return NextResponse.json({ success: false, error: 'Arquivo de registros não encontrado.' }, { status: 404 });
+    }
+    
     console.error('Erro ao atualizar status:', error);
-    // ... tratamento de erro ...
+    return NextResponse.json({ success: false, error: 'Erro interno do servidor.' }, { status: 500 });
   }
 }

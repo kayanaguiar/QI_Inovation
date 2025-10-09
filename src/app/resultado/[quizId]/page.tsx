@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { useRouter, useParams } from 'next/navigation'; // MUDANÇA: Importando useParams
+import { useRouter, useParams } from 'next/navigation';
 import { Brain, Share2, RotateCcw, Mail, Trophy, Target, Lightbulb, ArrowLeft, AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 
@@ -19,11 +19,8 @@ interface FullQuizResults {
   finishedAt: string;
 }
 
-// MUDANÇA: A função não recebe mais 'params' diretamente
 export default function ResultadoPage() {
   const router = useRouter();
-  
-  // MUDANÇA: Usando o hook useParams para pegar o ID da URL (corrige o erro do console)
   const params = useParams();
   const quizId = params.quizId as string;
 
@@ -46,7 +43,7 @@ export default function ResultadoPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ quizId }),
-          cache: 'no-store', // Garante que os dados sejam sempre novos
+          cache: 'no-store',
         });
         
         const data = await response.json();
@@ -58,16 +55,19 @@ export default function ResultadoPage() {
         const percentile = getPercentile(data.result.scoreRaw);
         setResults({ ...data.result, percentile });
         setStatus('success');
-      } catch (error: any) {
+      } catch (error: unknown) { // CORREÇÃO: 'any' trocado por 'unknown'
+        if (error instanceof Error) {
+            setErrorMessage(error.message);
+        } else {
+            setErrorMessage('Ocorreu um erro desconhecido');
+        }
         setStatus('error');
-        setErrorMessage(error.message);
       }
     };
     
     fetchResult();
-  }, [quizId]); // O useEffect roda sempre que o ID na URL muda
+  }, [quizId]);
   
-  // Funções auxiliares (sem alterações)
   const getBestCategory = (categoryScores: Record<string, number>) => {
     let bestCategory = '';
     let bestScore = 0;
@@ -103,7 +103,7 @@ export default function ResultadoPage() {
     return `Para fortalecer ${categoryName}, pratique ${tips[weakestCategory] || 'exercícios específicos da área'}.`;
   };
   
-  const handleShare = async () => { /* ... sua lógica de compartilhamento ... */ };
+  const handleShare = async () => { /* ... */ };
   
   const handleRetake = () => {
     router.push('/quiz');
