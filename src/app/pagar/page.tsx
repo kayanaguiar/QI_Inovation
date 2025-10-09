@@ -15,18 +15,14 @@ interface Config {
 export default function PagarPage() {
   const router = useRouter();
   const [hasResults, setHasResults] = useState(false);
-  
-  // Estados para guardar a configuração dinâmica e o loading dela
   const [config, setConfig] = useState<Config | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
-
   const [formStep, setFormStep] = useState<'form' | 'payment'>('form');
   const [formData, setFormData] = useState({ name: '', surname: '', phone: '', email: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
-  // Busca a configuração da API ao carregar a página
   useEffect(() => {
     const fetchConfig = async () => {
       try {
@@ -36,7 +32,6 @@ export default function PagarPage() {
         setConfig(data);
       } catch (error) {
         console.error(error);
-        // Fallback para o preço do .env se a API falhar (último recurso)
         setConfig({ price: Number(process.env.NEXT_PUBLIC_APP_PRICE) || 2, isPromoActive: false });
       } finally {
         setConfigLoading(false);
@@ -62,7 +57,8 @@ export default function PagarPage() {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     if (name === 'phone') {
-      setFormData(prev => ({ ...prev, [name]: value.replace(/\D/g, '') }));
+      const onlyDigits = value.replace(/\D/g, '');
+      setFormData(prev => ({ ...prev, [name]: onlyDigits }));
     } else {
       setFormData(prev => ({ ...prev, [name]: value }));
     }
@@ -71,36 +67,33 @@ export default function PagarPage() {
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!config) return;
-
     setIsSubmitting(true);
     setFormError('');
-
     const resultsJSON = localStorage.getItem('quizResults');
     if (!resultsJSON) {
-      setFormError('Resultados do quiz não encontrados. Por favor, refaça o teste.');
+      setFormError('Resultados do quiz não encontrados.');
       setIsSubmitting(false);
       return;
     }
-    
-    const quizResults = JSON.parse(resultsJSON);
-    delete quizResults.price; // Remove o preço antigo (se existir)
-    const payload = { ...quizResults, userInfo: formData, price: config.price };
 
+    // CORREÇÃO 1: 'let' trocado por 'const'
+    const quizResults = JSON.parse(resultsJSON);
+    delete quizResults.price; 
+    const payload = { ...quizResults, userInfo: formData, price: config.price };
+    
     try {
-      const response = await fetch('/api/save-result', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const response = await fetch('/api/save-result', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const result = await response.json();
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || 'Falha ao salvar os dados.');
-      }
+      if (!response.ok || !result.success) throw new Error(result.error || 'Falha ao salvar os dados.');
       localStorage.setItem('quizResults', JSON.stringify(payload));
       setFormStep('payment');
-    } catch (error) {
+    } catch (error: unknown) { // CORREÇÃO 2: 'any' trocado por 'unknown'
+      if (error instanceof Error) {
+        setFormError(error.message);
+      } else {
+        setFormError('Ocorreu um erro ao salvar seus dados.');
+      }
       console.error('Erro no envio do formulário:', error);
-      setFormError('Ocorreu um erro ao salvar seus dados. Por favor, tente novamente.');
     } finally {
       setIsSubmitting(false);
     }
@@ -164,8 +157,7 @@ export default function PagarPage() {
           <>
             {config?.isPromoActive && (
               <div className="bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 p-4 rounded-2xl text-center mb-8 flex items-center justify-center gap-3">
-                <PartyPopper className="w-5 h-5" />
-                <span className="font-semibold">Modo Promoção Ativado!</span>
+                <PartyPopper className="w-5 h-5" /><span className="font-semibold">Modo Promoção Ativado!</span>
               </div>
             )}
             <div className="text-center mb-12">
@@ -178,23 +170,23 @@ export default function PagarPage() {
                 <div className="grid sm:grid-cols-2 gap-6">
                   <div>
                     <label htmlFor="name" className="block text-sm font-medium text-[#AAB2C8] mb-2">Nome</label>
-                    <input type="text" id="name" name="name" value={formData.name} onChange={handleInputChange} required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-[#AAB2C8]/50 focus:outline-none focus:border-[#6C5CE7] transition-colors" />
+                    <input type="text" id="name" name="name" value={formData.name} onChange={handleInputChange} required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-[#AAB2C8]/50 focus:outline-none focus:border-[#6C5CE7]" />
                   </div>
                   <div>
                     <label htmlFor="surname" className="block text-sm font-medium text-[#AAB2C8] mb-2">Sobrenome</label>
-                    <input type="text" id="surname" name="surname" value={formData.surname} onChange={handleInputChange} required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-[#AAB2C8]/50 focus:outline-none focus:border-[#6C5CE7] transition-colors" />
+                    <input type="text" id="surname" name="surname" value={formData.surname} onChange={handleInputChange} required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-[#AAB2C8]/50 focus:outline-none focus:border-[#6C5CE7]" />
                   </div>
                 </div>
                 <div>
                   <label htmlFor="email" className="block text-sm font-medium text-[#AAB2C8] mb-2">E-mail</label>
-                  <input type="email" id="email" name="email" value={formData.email} onChange={handleInputChange} required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-[#AAB2C8]/50 focus:outline-none focus:border-[#6C5CE7] transition-colors" placeholder="voce@email.com" />
+                  <input type="email" id="email" name="email" value={formData.email} onChange={handleInputChange} required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-[#AAB2C8]/50 focus:outline-none focus:border-[#6C5CE7]" placeholder="voce@email.com" />
                 </div>
                 <div>
                   <label htmlFor="phone" className="block text-sm font-medium text-[#AAB2C8] mb-2">Telefone (WhatsApp)</label>
-                  <IMaskInput mask="(00) 00000-0000" id="phone" name="phone" value={formData.phone} onChange={handleInputChange} required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-[#AAB2C8]/50 focus:outline-none focus:border-[#6C5CE7] transition-colors" placeholder="(99) 99999-9999" />
+                  <IMaskInput mask="(00) 00000-0000" id="phone" name="phone" value={formData.phone} onChange={handleInputChange} required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-[#AAB2C8]/50 focus:outline-none focus:border-[#6C5CE7]" placeholder="(99) 99999-9999" />
                 </div>
                 <div>
-                  <button type="submit" disabled={isSubmitting} className="w-full mt-4 flex items-center justify-center gap-3 px-8 py-4 rounded-2xl font-semibold transition-all duration-300 text-white bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] hover:scale-105">
+                  <button type="submit" disabled={isSubmitting} className="w-full mt-4 flex items-center justify-center gap-3 px-8 py-4 rounded-2xl font-semibold text-white bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] hover:scale-105">
                     {isSubmitting ? 'Salvando...' : 'Continuar para Pagamento'}
                     {!isSubmitting && <ArrowRight className="w-5 h-5" />}
                   </button>
@@ -207,12 +199,8 @@ export default function PagarPage() {
           <>
             <div className="text-center mb-12">
               <h1 className="text-4xl sm:text-5xl font-bold text-white mb-6">Parabéns! 🎉</h1>
-              <p className="text-xl text-white font-bold mb-2">
-                Valor a pagar: {config?.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-              </p>
-              <p className="text-lg text-[#AAB2C8] leading-relaxed mt-2">
-                Finalize o pagamento PIX para ver seu resultado.
-              </p>
+              <p className="text-xl text-white font-bold mb-2">Valor a pagar: {config?.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+              <p className="text-lg text-[#AAB2C8] leading-relaxed mt-2">Finalize o pagamento PIX para ver seu resultado.</p>
             </div>
             <PixCheckout 
               amount={config?.price || 0}
@@ -228,12 +216,10 @@ export default function PagarPage() {
             <div className="text-center">
               <AlertTriangle className="w-16 h-16 text-yellow-400 mx-auto mb-4" />
               <h3 className="text-2xl font-bold text-white mb-4">Tem certeza?</h3>
-              <p className="text-[#AAB2C8] mb-8">
-                Se você voltar agora, seu resultado calculado será perdido e você precisará refazer o teste.
-              </p>
+              <p className="text-[#AAB2C8] mb-8">Se você voltar agora, seu resultado calculado será perdido e você precisará refazer o teste.</p>
               <div className="flex gap-4">
-                <button onClick={() => setShowExitConfirm(false)} className="flex-1 bg-white/10 text-white px-6 py-3 rounded-2xl font-semibold hover:bg-white/20 transition-colors">Cancelar</button>
-                <button onClick={handleConfirmExit} className="flex-1 bg-red-500 text-white px-6 py-3 rounded-2xl font-semibold hover:bg-red-600 transition-colors">Sair Mesmo Assim</button>
+                <button onClick={() => setShowExitConfirm(false)} className="flex-1 bg-white/10 text-white px-6 py-3 rounded-2xl font-semibold hover:bg-white/20">Cancelar</button>
+                <button onClick={handleConfirmExit} className="flex-1 bg-red-500 text-white px-6 py-3 rounded-2xl font-semibold hover:bg-red-600">Sair Mesmo Assim</button>
               </div>
             </div>
           </div>
