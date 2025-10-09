@@ -42,8 +42,15 @@ export default function QuizPage() {
 
   const handleFinishQuiz = useCallback(() => {
     if (questions.length === 0) return;
+
+    // --- CORREÇÃO AQUI ---
     const correctAnswers = quizState.answers.reduce((count, answer, index) => {
-      return questions[index] && answer === questions[index].correctIndex ? count + 1 : count;
+      const question = questions[index];
+      // A lógica foi reescrita de forma mais explícita
+      if (question && answer !== null && answer === question.correctIndex) {
+        return count + 1;
+      }
+      return count;
     }, 0);
     
     const qiScore = calculateQI(correctAnswers);
