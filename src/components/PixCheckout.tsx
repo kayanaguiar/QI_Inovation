@@ -16,15 +16,13 @@ interface Props {
     name: string;
     surname: string;
     email: string;
-  }
+  };
 }
 
 export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
   const [pixData, setPixData] = useState<PixData | null>(null);
   const [status, setStatus] = useState<'loading' | 'generated' | 'paid' | 'error'>('loading');
   const [error, setError] = useState('');
-
-  // --- MUDANÇA 1: Novo estado para controlar a confirmação de cópia ---
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -37,15 +35,24 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
           body: JSON.stringify({ amount, ...userInfo }),
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Erro desconhecido');
+        if (!response.ok) {
+          throw new Error(data.error || 'Não foi possível gerar a cobrança PIX.');
+        }
         setPixData(data);
         setStatus('generated');
-      } catch (err: any) {
-        setError(err.message);
+      } catch (err: unknown) { // CORREÇÃO: 'any' para 'unknown'
+        if (err instanceof Error) {
+          setError(err.message);
+        } else {
+          setError('Ocorreu um erro desconhecido');
+        }
         setStatus('error');
       }
     };
-    generatePix();
+    // Previne a geração de PIX com valor zero ou negativo
+    if (amount > 0) {
+      generatePix();
+    }
   }, [amount, userInfo]);
 
   useEffect(() => {
@@ -59,26 +66,25 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
             body: JSON.stringify({ paymentId: pixData.paymentId })
         });
         const data = await response.json();
+        
         if (data.status === 'approved') {
           setStatus('paid');
           clearInterval(interval);
           onPaymentConfirmed();
         }
       } catch (err) {
-        console.error("Erro no polling:", err);
+        console.error("Erro ao verificar pagamento:", err);
       }
     }, 5000);
 
     return () => clearInterval(interval);
   }, [status, pixData, onPaymentConfirmed]);
 
-  // --- MUDANÇA 2: Função de copiar atualizada, sem 'alert' ---
   const copyToClipboard = () => {
     if (pixData?.qrCode) {
       navigator.clipboard.writeText(pixData.qrCode);
       setCopied(true);
-      // Volta ao estado normal após 2 segundos
-      setTimeout(() => setCopied(false), 2000);
+      setTimeout(() => setCopied(false), 2500);
     }
   };
 
@@ -119,9 +125,10 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
           <img
             src={`data:image/jpeg;base64,${pixData.qrCodeBase64}`}
             alt="QR Code PIX"
-            className="mx-auto rounded-lg border-4 border-white w-52 h-52"
+            className="mx-auto rounded-lg border-4 border-white w-48 h-48"
           />
           <p className="text-sm text-[#AAB2C8] mt-4 mb-6">Ou use o PIX Copia e Cola:</p>
+          
           <div className="relative">
             <input
               type="text"
