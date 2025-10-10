@@ -65,6 +65,8 @@ export default function QuizPage() {
       finishedAt: new Date(),
       paid: false,
       price: Number(process.env.NEXT_PUBLIC_APP_PRICE) || 2,
+      questionIds: questions.map(q => q.id),
+      answers: quizState.answers,
     };
     
     localStorage.setItem('quizResults', JSON.stringify(results));

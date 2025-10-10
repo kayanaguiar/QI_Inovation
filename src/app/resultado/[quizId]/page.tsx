@@ -2,14 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { Brain, Share2, RotateCcw, Mail, Trophy, Target, Lightbulb, ArrowLeft, AlertTriangle } from 'lucide-react';
+import { Brain, Share2, RotateCcw, Mail, Trophy, Target, Lightbulb, ArrowLeft, AlertTriangle, BookOpen } from 'lucide-react';
 import Link from 'next/link';
 
 import { GaugeResult } from '@/components/GaugeResult';
 import RadarChart from '@/components/RadarChart';
-import { CATEGORIES } from '@/lib/types';
-import { getPercentile } from '@/lib/quiz-data';
+import { CATEGORIES, Question } from '@/lib/types';
+import { getPercentile, QUIZ_QUESTIONS } from '@/lib/quiz-data'; // 1. IMPORTA A LISTA DE PERGUNTAS
+import { QuestionReview } from '@/components/QuestionReview'; // 2. IMPORTA O NOVO COMPONENTE
 
+// 3. ATUALIZA A INTERFACE PARA RECEBER OS DADOS DA REVISÃO
 interface FullQuizResults {
   id: string;
   scoreRaw: number;
@@ -17,6 +19,8 @@ interface FullQuizResults {
   percentile: number;
   categoryScores: Record<string, number>;
   finishedAt: string;
+  questionIds: string[];
+  answers: (number | null)[];
 }
 
 export default function ResultadoPage() {
@@ -31,13 +35,11 @@ export default function ResultadoPage() {
   useEffect(() => {
     const fetchResult = async () => {
       setStatus('loading');
-
       if (!quizId) {
         setStatus('error');
         setErrorMessage('ID do resultado não encontrado na URL.');
         return;
       }
-      
       try {
         const response = await fetch('/api/get-single-result', {
           method: 'POST',
@@ -45,44 +47,36 @@ export default function ResultadoPage() {
           body: JSON.stringify({ quizId }),
           cache: 'no-store',
         });
-        
         const data = await response.json();
-
         if (!response.ok || !data.success) {
           throw new Error(data.error || 'Não foi possível carregar o resultado.');
         }
-
         const percentile = getPercentile(data.result.scoreRaw);
         setResults({ ...data.result, percentile });
         setStatus('success');
-      } catch (error: unknown) { // CORREÇÃO: 'any' trocado por 'unknown'
-        if (error instanceof Error) {
-            setErrorMessage(error.message);
-        } else {
-            setErrorMessage('Ocorreu um erro desconhecido');
-        }
+      } catch (error: any) {
+        setErrorMessage(error.message);
         setStatus('error');
       }
     };
-    
     fetchResult();
   }, [quizId]);
   
-  const getBestCategory = (categoryScores: Record<string, number>) => {
+  // 4. LÓGICA PARA RECONSTRUIR A ORDEM DAS PERGUNTAS
+  const questionsInOrder = results?.questionIds.map(id => 
+    QUIZ_QUESTIONS.find(q => q.id === id)
+  ).filter((q): q is Question => q !== undefined);
+
+  const getPersonalizedInsight = (qiScore: number, categoryScores: Record<string, number>) => {
     let bestCategory = '';
-    let bestScore = 0;
-    Object.entries(categoryScores).forEach(([category, score]) => {
+    let bestScore = -1;
+    Object.entries(categoryScores).forEach(([cat, score]) => {
       if (score > bestScore) {
         bestScore = score;
-        bestCategory = category;
+        bestCategory = cat;
       }
     });
-    return { category: bestCategory, score: bestScore };
-  };
-  
-  const getPersonalizedInsight = (qiScore: number, categoryScores: Record<string, number>) => {
-    const best = getBestCategory(categoryScores);
-    const categoryName = CATEGORIES[best.category as keyof typeof CATEGORIES];
+    const categoryName = CATEGORIES[bestCategory as keyof typeof CATEGORIES] || 'uma das áreas';
     if (qiScore >= 130) return `Excelente! Você demonstrou habilidades cognitivas muito superiores, especialmente em ${categoryName}. Continue desafiando-se com problemas complexos.`;
     if (qiScore >= 115) return `Muito bem! Você se destacou em ${categoryName} e mostrou habilidades acima da média. Considere explorar áreas que combinem lógica e criatividade.`;
     if (qiScore >= 85) return `Bom trabalho! Seu ponto forte foi ${categoryName}. Com prática regular, você pode desenvolver ainda mais suas habilidades cognitivas.`;
@@ -91,23 +85,20 @@ export default function ResultadoPage() {
   
   const getTrainingTip = (categoryScores: Record<string, number>) => {
     let weakestCategory = '';
-    let weakestScore = 100;
-    Object.entries(categoryScores).forEach(([category, score]) => {
+    let weakestScore = 101;
+    Object.entries(categoryScores).forEach(([cat, score]) => {
       if (score < weakestScore) {
         weakestScore = score;
-        weakestCategory = category;
+        weakestCategory = cat;
       }
     });
-    const tips: Record<string, string> = { logic: 'jogos de xadrez, quebra-cabeças lógicos e problemas de programação', visual: 'jogos de padrões, Tetris e exercícios de visualização espacial', numbers: 'sudoku, cálculos mentais e sequências matemáticas', vocabulary: 'leitura diversificada, palavras cruzadas e jogos de palavras', analogies: 'exercícios de comparação, metáforas e relações conceituais', memory: 'jogos de memória, técnicas de memorização e exercícios de atenção', attention: 'meditação, exercícios de foco e jogos de concentração' };
-    const categoryName = CATEGORIES[weakestCategory as keyof typeof CATEGORIES];
-    return `Para fortalecer ${categoryName}, pratique ${tips[weakestCategory] || 'exercícios específicos da área'}.`;
+    const tips: Record<string, string> = { logic: 'jogos de xadrez e quebra-cabeças lógicos', visual: 'jogos de padrões e Tetris', numbers: 'sudoku e cálculos mentais', vocabulary: 'leitura diversificada e palavras cruzadas', analogies: 'exercícios de comparação e metáforas', memory: 'jogos de memória e técnicas de mnemônica', attention: 'meditação e exercícios de foco' };
+    const categoryName = CATEGORIES[weakestCategory as keyof typeof CATEGORIES] || 'uma área específica';
+    return `Para fortalecer ${categoryName}, pratique ${tips[weakestCategory] || 'exercícios mentais'}.`;
   };
   
-  const handleShare = async () => { /* ... */ };
-  
-  const handleRetake = () => {
-    router.push('/quiz');
-  };
+  const handleShare = async () => { /* ... sua lógica de compartilhamento ... */ };
+  const handleRetake = () => router.push('/quiz');
   
   if (status === 'loading') {
     return (
@@ -127,7 +118,7 @@ export default function ResultadoPage() {
           <AlertTriangle className="w-16 h-16 text-yellow-400 mx-auto mb-4" />
           <h1 className="text-3xl font-bold text-white mb-4">Ocorreu um Erro</h1>
           <p className="text-red-400/90 mb-8 max-w-md">{errorMessage || 'Não foi possível encontrar ou acessar este resultado.'}</p>
-          <Link href="/" className="bg-gradient-to-r from-[#6C5CE7] to-[#0D1B2] text-white px-6 py-3 rounded-2xl font-semibold">
+          <Link href="/" className="bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] text-white px-6 py-3 rounded-2xl font-semibold">
             Voltar para o Início
           </Link>
         </div>
@@ -159,27 +150,23 @@ export default function ResultadoPage() {
         </div>
         
         <div className="grid lg:grid-cols-2 gap-12 mb-16">
-          <div>
-            <GaugeResult qiScore={results.qiEstimated} percentile={results.percentile} />
-          </div>
-          <div>
-            <RadarChart categoryScores={results.categoryScores} />
-          </div>
+          <div><GaugeResult qiScore={results.qiEstimated} percentile={results.percentile} /></div>
+          <div><RadarChart categoryScores={results.categoryScores} /></div>
         </div>
         
         <div className="grid md:grid-cols-2 gap-8 mb-16">
           <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-3xl p-8">
-            <div className="flex items-center gap-3 mb-6"><Target className="w-8 h-8 text-[#6C5CE7]" /><h3 className="text-2xl font-bold text-white" style={{ fontFamily: 'Poppins, sans-serif' }}>Seus Destaques</h3></div>
+            <div className="flex items-center gap-3 mb-6"><Target className="w-8 h-8 text-[#6C5CE7]" /><h3 className="text-2xl font-bold text-white">Seus Destaques</h3></div>
             <p className="text-[#AAB2C8] leading-relaxed">{getPersonalizedInsight(results.qiEstimated, results.categoryScores)}</p>
           </div>
           <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-3xl p-8">
-            <div className="flex items-center gap-3 mb-6"><Lightbulb className="w-8 h-8 text-[#00D1B2]" /><h3 className="text-2xl font-bold text-white" style={{ fontFamily: 'Poppins, sans-serif' }}>Dica de Treino</h3></div>
+            <div className="flex items-center gap-3 mb-6"><Lightbulb className="w-8 h-8 text-[#00D1B2]" /><h3 className="text-2xl font-bold text-white">Dica de Treino</h3></div>
             <p className="text-[#AAB2C8] leading-relaxed">{getTrainingTip(results.categoryScores)}</p>
           </div>
         </div>
         
         <div className="flex flex-col sm:flex-row items-center justify-center gap-6 mb-16">
-          <button onClick={handleShare} className="flex items-center gap-3 bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] text-white px-8 py-4 rounded-2xl font-semibold hover:scale-105 transition-all duration-300 shadow-2xl hover:shadow-[#6C5CE7]/25">
+          <button onClick={handleShare} className="flex items-center gap-3 bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] text-white px-8 py-4 rounded-2xl font-semibold hover:scale-105 transition-all duration-300 shadow-2xl">
             <Share2 className="w-5 h-5" />Compartilhar Resultado
           </button>
           <button onClick={handleRetake} className="flex items-center gap-3 bg-white/10 text-white px-8 py-4 rounded-2xl font-semibold hover:bg-white/20 transition-all duration-300">
@@ -187,15 +174,27 @@ export default function ResultadoPage() {
           </button>
         </div>
         
-        <div className="bg-gradient-to-r from-[#6C5CE7]/10 to-[#00D1B2]/10 border border-white/10 rounded-3xl p-8 text-center">
-          <Mail className="w-12 h-12 text-[#00D1B2] mx-auto mb-4" />
-          <h3 className="text-2xl font-bold text-white mb-4" style={{ fontFamily: 'Poppins, sans-serif' }}>Quer mais desafios?</h3>
-          <p className="text-[#AAB2C8] mb-6 max-w-2xl mx-auto">Receba exercícios personalizados, dicas de desenvolvimento cognitivo e novos testes em primeira mão.</p>
-          <div className="flex flex-col sm:flex-row gap-4 max-w-md mx-auto">
-            <input type="email" placeholder="Seu melhor e-mail" className="flex-1 bg-white/10 border border-white/20 rounded-2xl px-4 py-3 text-white placeholder-[#AAB2C8] focus:outline-none focus:border-[#6C5CE7] transition-colors" />
-            <button className="bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] text-white px-6 py-3 rounded-2xl font-semibold hover:scale-105 transition-all duration-300">Assinar</button>
+        {/* --- 5. NOVA SEÇÃO DE REVISÃO DAS RESPOSTAS --- */}
+        <section className="mt-20 pt-16 border-t border-white/10">
+          <div className="text-center mb-12">
+            <div className="flex items-center justify-center gap-3 mb-6">
+              <BookOpen className="w-10 h-10 text-[#6C5CE7]" />
+              <h2 className="text-3xl sm:text-4xl font-bold text-white" style={{ fontFamily: 'Poppins, sans-serif' }}>
+                Revisão Detalhada
+              </h2>
+            </div>
           </div>
-        </div>
+          <div className="max-w-4xl mx-auto space-y-6">
+            {questionsInOrder && results.answers && questionsInOrder.map((question, index) => (
+              <QuestionReview 
+                key={question.id}
+                question={question}
+                userAnswerIndex={results.answers[index]}
+                questionNumber={index + 1}
+              />
+            ))}
+          </div>
+        </section>
       </main>
       
       <footer className="border-t border-white/10 bg-black/20 py-12">

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-// MUDANÇA: Importando o nosso novo conector do servidor
 import { supabaseServer } from '@/lib/supabaseServerClient';
 
+// Atualizando a interface para incluir os novos campos
 interface Payload {
   id: string;
   price: number;
@@ -9,6 +9,8 @@ interface Payload {
   scoreRaw: number;
   qiEstimated: number;
   categoryScores: Record<string, number>;
+  questionIds: string[]; // Novo campo
+  answers: (number | null)[]; // Novo campo
 }
 
 export async function POST(request: Request) {
@@ -19,6 +21,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Dados incompletos' }, { status: 400 });
     }
 
+    // Preparando o objeto para o Supabase, incluindo os novos campos
     const dataToInsert = {
       quiz_id: data.id,
       price: data.price,
@@ -26,9 +29,10 @@ export async function POST(request: Request) {
       qi_estimated: data.qiEstimated,
       score_raw: data.scoreRaw,
       category_scores: data.categoryScores,
+      question_ids: data.questionIds, // Novo campo
+      answers: data.answers,         // Novo campo
     };
 
-    // MUDANÇA: Usando o 'supabaseServer' em vez do 'supabase' normal
     const { error } = await supabaseServer
       .from('results')
       .insert([dataToInsert]);

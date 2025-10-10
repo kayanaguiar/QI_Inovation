@@ -1,53 +1,65 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
+import { supabaseServer } from '@/lib/supabaseServerClient';
 import jwt from 'jsonwebtoken';
+import { CATEGORIES } from '@/lib/types';
 
 export async function GET() {
-  // 1. Verifica se o usuário está autenticado como admin
+  // 1. Verificação de segurança (sem alterações)
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('admin_session');
-
-    if (!token) {
-      return NextResponse.json({ success: false, error: 'Acesso não autorizado' }, { status: 401 });
-    }
+    if (!token) throw new Error('Não autorizado');
     jwt.verify(token.value, process.env.JWT_SECRET!);
   } catch (error) {
     return NextResponse.json({ success: false, error: 'Sessão inválida ou expirada' }, { status: 401 });
   }
 
-  // 2. Se autenticado, lê e processa o arquivo CSV
+  // 2. Busca os dados no Supabase de forma simples
   try {
-    const filePath = path.join(process.cwd(), 'data', 'results.csv');
-    const fileContent = await fs.readFile(filePath, 'utf-8');
-    const rows = fileContent.split('\n');
+    // --- MUDANÇA PRINCIPAL AQUI: Simplificamos a consulta ---
+    const { data: results, error } = await supabaseServer
+      .from('results')
+      .select('*') // Pega todas as colunas como elas são
+      .order('created_at', { ascending: false });
 
-    const headerRow = rows.shift();
-    if (!headerRow) {
-      return NextResponse.json({ success: true, data: [] });
+    if (error) {
+      throw error;
     }
-    
-    const header = headerRow.split(',').map(h => h.trim());
-    
-    const data = rows
-      .filter(row => row.trim() !== '') // Ignora linhas em branco
-      .map(row => {
-        const values = row.split(',');
-        return header.reduce((obj, col, index) => {
-          obj[col] = values[index] ? values[index].trim() : '';
-          return obj;
-        }, {} as Record<string, string>);
+
+    if (!results) {
+        return NextResponse.json({ success: true, data: [] });
+    }
+
+    // 3. Formata os dados de forma segura, "desempacotando" os objetos
+    const formattedData = results.map(row => {
+      // Começa com os dados fáceis
+      const newRow = {
+        ID_do_Quiz: row.quiz_id,
+        Data: new Date(row.created_at).toLocaleString('pt-BR'),
+        Preco: row.price,
+        Nome: row.user_info?.name || '',
+        Sobrenome: row.user_info?.surname || '',
+        Email: row.user_info?.email || '',
+        Telefone: row.user_info?.phone || '',
+        QI_Estimado: row.qi_estimated,
+        Pontos_Acertos: row.score_raw,
+        Status: row.status,
+      };
+
+      // Pega as pontuações de dentro do objeto 'category_scores' e as adiciona
+      const categoryScores = row.category_scores || {};
+      Object.keys(CATEGORIES).forEach(key => {
+        (newRow as any)[key] = categoryScores[key] || 0;
       });
 
-    return NextResponse.json({ success: true, data });
+      return newRow;
+    });
+    
+    return NextResponse.json({ success: true, data: formattedData });
 
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      return NextResponse.json({ success: true, data: [] }); // Retorna array vazio se o arquivo não existir
-    }
-    console.error('Erro ao ler dados do admin:', error);
-    return NextResponse.json({ success: false, error: 'Erro ao ler arquivo de dados.' }, { status: 500 });
+    console.error('Erro ao buscar dados para o admin:', error);
+    return NextResponse.json({ success: false, error: 'Erro ao ler dados do banco.' }, { status: 500 });
   }
 }
