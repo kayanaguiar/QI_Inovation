@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
-import jwt from 'jsonwebtoken';
+import { supabaseServer } from '@/lib/supabaseServerClient';
 
 interface Payload {
   quizId: string;
@@ -16,78 +14,39 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'ID do Quiz não fornecido' }, { status: 400 });
     }
 
-    const filePath = path.join(process.cwd(), 'data', 'results.csv');
-    const fileContent = await fs.readFile(filePath, 'utf-8');
-    const rows = fileContent.split('\n');
+    // Busca na tabela 'results' pela linha que tem o 'quiz_id' correspondente
+    const { data: resultData, error } = await supabaseServer
+      .from('results')
+      .select()
+      .eq('quiz_id', quizId)
+      .single(); // .single() garante que estamos pegando apenas um resultado
 
-    const headerRow = rows.shift();
-    if (!headerRow) {
-      return NextResponse.json({ success: false, error: 'Arquivo de resultados vazio ou corrompido.' }, { status: 500 });
-    }
-    const header = headerRow.split(',').map(h => h.trim());
-    const idIndex = header.findIndex(h => h.trim() === 'ID_do_Quiz');
-    const statusIndex = header.findIndex(h => h.trim() === 'Status');
-
-    if (idIndex === -1 || statusIndex === -1) {
-      throw new Error('Cabeçalho do CSV inválido.');
-    }
-
-    let foundResult: Record<string, string> | null = null;
-
-    for (const row of rows) {
-      if (row.trim() === '') continue;
-      const columns = row.split(',');
-      if (columns[idIndex] && columns[idIndex].trim() === quizId) {
-        if (columns[statusIndex] && columns[statusIndex].trim() === 'PAGO') {
-          foundResult = header.reduce((obj, col, index) => {
-            obj[col.trim()] = columns[index] ? columns[index].trim() : '';
-            return obj;
-          }, {} as Record<string, string>);
-        } else {
-          return NextResponse.json({ success: false, error: 'Este resultado ainda não foi pago.' }, { status: 402 });
-        }
-        break;
-      }
-    }
-
-    if (foundResult) {
-      const categoryScores: Record<string, number> = {};
-      
-      // --- A CORREÇÃO ESTÁ AQUI ---
-      // Adicionamos 'Preco' à lista de colunas que NÃO são categorias do quiz,
-      // para que a API saiba como ler o arquivo corretamente.
-      const nonCategoryColumns = ['ID_do_Quiz', 'Data', 'Preco', 'Nome', 'Sobrenome', 'Email', 'Telefone', 'QI_Estimado', 'Pontos_Acertos', 'Status'];
-
-      Object.keys(foundResult).forEach(key => {
-        if (!nonCategoryColumns.includes(key)) {
-          // Garante que a chave existe antes de tentar converter para número
-          if (foundResult && typeof foundResult[key] !== 'undefined') {
-            categoryScores[key] = Number(foundResult[key]);
-          }
-        }
-      });
-
-      const finalResult = {
-        id: foundResult.ID_do_Quiz,
-        scoreRaw: Number(foundResult.Pontos_Acertos),
-        qiEstimated: Number(foundResult.QI_Estimado),
-        categoryScores,
-        finishedAt: foundResult.Data,
-        userInfo: {
-          name: foundResult.Nome,
-          surname: foundResult.Sobrenome,
-          email: foundResult.Email
-        },
-        price: Number(foundResult.Preco) // Também passamos o preço para o frontend
-      };
-
-      return NextResponse.json({ success: true, result: finalResult });
-    } else {
+    if (error) {
+      // Se o Supabase retornar um erro (ex: resultado não encontrado), nós o repassamos
+      console.error('Erro do Supabase:', error);
       return NextResponse.json({ success: false, error: 'Resultado não encontrado.' }, { status: 404 });
     }
 
+    // Verifica se o resultado encontrado está de fato pago
+    if (resultData.status !== 'PAGO') {
+      return NextResponse.json({ success: false, error: 'Este resultado ainda não foi pago.' }, { status: 402 });
+    }
+
+    // Formata a resposta para corresponder ao que o frontend espera
+    const finalResult = {
+      id: resultData.quiz_id,
+      scoreRaw: resultData.score_raw,
+      qiEstimated: resultData.qi_estimated,
+      categoryScores: resultData.category_scores,
+      finishedAt: resultData.created_at,
+      userInfo: resultData.user_info,
+      price: resultData.price,
+    };
+
+    return NextResponse.json({ success: true, result: finalResult });
+
   } catch (error) {
-    console.error('Erro ao buscar resultado individual:', error);
+    console.error('Erro geral na API get-single-result:', error);
     return NextResponse.json({ success: false, error: 'Erro interno do servidor.' }, { status: 500 });
   }
 }
