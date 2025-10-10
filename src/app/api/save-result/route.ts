@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabaseClient'; // Importa nosso novo conector
+// MUDANÇA: Importando o nosso novo conector do servidor
+import { supabaseServer } from '@/lib/supabaseServerClient';
 
-// A interface Payload continua a mesma
 interface Payload {
-  id: string; // Este será nosso 'quiz_id'
+  id: string;
   price: number;
   userInfo: { name: string; surname: string; email: string; phone: string; };
   scoreRaw: number;
@@ -19,24 +19,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Dados incompletos' }, { status: 400 });
     }
 
-    // Prepara o objeto para ser inserido no banco de dados,
-    // alinhando os nomes das propriedades com as colunas que criamos
     const dataToInsert = {
       quiz_id: data.id,
       price: data.price,
-      user_info: data.userInfo, // Salva o objeto JSON diretamente
+      user_info: data.userInfo,
       qi_estimated: data.qiEstimated,
       score_raw: data.scoreRaw,
-      category_scores: data.categoryScores, // Salva o objeto JSON diretamente
-      // A coluna 'status' já terá o valor padrão 'PAGAMENTO_PENDENTE'
+      category_scores: data.categoryScores,
     };
 
-    // Insere os dados na tabela 'results' do Supabase
-    const { error } = await supabase
+    // MUDANÇA: Usando o 'supabaseServer' em vez do 'supabase' normal
+    const { error } = await supabaseServer
       .from('results')
       .insert([dataToInsert]);
 
-    // Se houver um erro na inserção, o Supabase nos informará
     if (error) {
       throw error;
     }
