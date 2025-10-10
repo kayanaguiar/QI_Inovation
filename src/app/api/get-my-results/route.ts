@@ -1,17 +1,13 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
+import { supabaseServer } from '@/lib/supabaseServerClient';
 import jwt from 'jsonwebtoken';
 
 interface Payload {
   token: string;
 }
 
-// Define a interface para o payload decodificado do token
 interface TokenPayload {
   email: string;
-  iat: number;
-  exp: number;
 }
 
 export async function POST(request: Request) {
@@ -28,41 +24,40 @@ export async function POST(request: Request) {
       throw new Error('A chave secreta JWT não está configurada.');
     }
 
-    // Valida o token. Se for inválido ou expirado, vai gerar um erro.
+    // 1. Valida o token para descobrir o e-mail do usuário
     const decoded = jwt.verify(token, jwtSecret) as TokenPayload;
     const userEmail = decoded.email;
 
-    // Se o token for válido, busca os resultados no CSV
-    const filePath = path.join(process.cwd(), 'data', 'results.csv');
-    const fileContent = await fs.readFile(filePath, 'utf-8');
-    const rows = fileContent.split('\n');
+    // 2. Busca no Supabase todos os resultados pagos para aquele e-mail
+    const { data: results, error } = await supabaseServer
+      .from('results')
+      // Seleciona apenas as colunas necessárias para a lista
+      .select('quiz_id, created_at, qi_estimated')
+      // Filtra pelo e-mail (usando a sintaxe '->>' para acessar um campo dentro de um JSON)
+      .eq('user_info->>email', userEmail)
+      // Garante que estamos pegando apenas os resultados já pagos
+      .eq('status', 'PAGO')
+      // Ordena pelos mais recentes primeiro
+      .order('created_at', { ascending: false });
 
-    const headerRow = rows.shift(); // Pega e remove o cabeçalho
-    if (!headerRow) {
-      return NextResponse.json({ success: true, results: [] });
+    if (error) {
+      throw error;
     }
-    const header = headerRow.split(',');
 
-    const results = rows
-      // Converte cada linha do CSV em um objeto
-      .map(row => {
-        if (row.trim() === '') return null;
-        const values = row.split(',');
-        return header.reduce((obj, col, index) => {
-          obj[col.trim()] = values[index] ? values[index].trim() : '';
-          return obj;
-        }, {} as Record<string, string>);
-      })
-      // Filtra para pegar apenas os resultados do e-mail correto e que foram PAGOS
-      .filter(result => result && result.Email === userEmail && result.Status === 'PAGO');
+    // 3. Renomeia as colunas para o formato que o frontend espera (ex: 'created_at' para 'Data')
+    const formattedResults = results.map(r => ({
+        ID_do_Quiz: r.quiz_id,
+        Data: r.created_at,
+        QI_Estimado: r.qi_estimated
+    }));
 
-    return NextResponse.json({ success: true, results });
+    return NextResponse.json({ success: true, results: formattedResults });
 
   } catch (error) {
     if (error instanceof jwt.JsonWebTokenError) {
       return NextResponse.json({ success: false, error: 'Token de acesso inválido ou expirado.' }, { status: 401 });
     }
-    console.error('Erro ao buscar resultados:', error);
+    console.error('Erro ao buscar resultados da conta:', error);
     return NextResponse.json({ success: false, error: 'Erro interno do servidor.' }, { status: 500 });
   }
 }
