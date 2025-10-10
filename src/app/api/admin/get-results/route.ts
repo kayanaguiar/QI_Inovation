@@ -5,7 +5,7 @@ import jwt from 'jsonwebtoken';
 import { CATEGORIES } from '@/lib/types';
 
 export async function GET() {
-  // 1. Verificação de segurança
+  // 1. Verificação de segurança (sem alterações)
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('admin_session');
@@ -17,15 +17,10 @@ export async function GET() {
 
   // 2. Busca os dados no Supabase
   try {
-    const categoryKeys = Object.keys(CATEGORIES);
-    const selectString = `
-      quiz_id, created_at, price, user_info, qi_estimated, score_raw, status,
-      ${categoryKeys.map(key => `category_scores->>${key} as ${key}`).join(', ')}
-    `;
-
+    // A consulta foi simplificada para ser mais confiável
     const { data: results, error } = await supabaseServer
       .from('results')
-      .select(selectString)
+      .select('*') // Pega todas as colunas como elas são
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -36,27 +31,36 @@ export async function GET() {
         return NextResponse.json({ success: true, data: [] });
     }
 
-    // 3. Formata os dados de forma segura
-    const formattedData = results.map((row: any) => {
-      // CORREÇÃO: Usando um tipo mais específico em vez de 'any'
-      const newRow: Record<string, string | number> = {};
+    // --- A CORREÇÃO ESTÁ AQUI ---
+    // 3. Formata os dados de forma segura, garantindo a extração das categorias
 
-      newRow.ID_do_Quiz = row.quiz_id || '';
-      newRow.Data = new Date(row.created_at).toLocaleString('pt-BR');
-      newRow.Preco = Number(row.price || 0);
-      newRow.Nome = row.user_info?.name || '';
-      newRow.Sobrenome = row.user_info?.surname || '';
-      newRow.Email = row.user_info?.email || '';
-      newRow.Telefone = row.user_info?.phone || '';
-      newRow.QI_Estimado = Number(row.qi_estimated || 0);
-      newRow.Pontos_Acertos = Number(row.score_raw || 0);
-      newRow.Status = row.status || 'PENDENTE';
+    const formattedData = results.map(row => {
+      // Começa com os dados fáceis
+      const newRow = {
+        ID_do_Quiz: row.quiz_id,
+        Data: new Date(row.created_at).toLocaleString('pt-BR'),
+        Preco: row.price,
+        Nome: row.user_info?.name || '',
+        Sobrenome: row.user_info?.surname || '',
+        Email: row.user_info?.email || '',
+        Telefone: row.user_info?.phone || '',
+        QI_Estimado: row.qi_estimated,
+        Pontos_Acertos: row.score_raw,
+        Status: row.status,
+      };
 
-      categoryKeys.forEach(key => {
-        newRow[key] = Number(row[key] || 0);
+      // Pega as pontuações de dentro do objeto 'category_scores' e as adiciona
+      const categoryScores = row.category_scores || {};
+      const categoryData: Record<string, number> = {};
+      Object.keys(CATEGORIES).forEach(key => {
+        categoryData[key] = categoryScores[key] || 0;
       });
 
-      return newRow;
+      // Junta os dados base com os dados das categorias
+      return {
+        ...newRow,
+        ...categoryData
+      };
     });
     
     return NextResponse.json({ success: true, data: formattedData });
