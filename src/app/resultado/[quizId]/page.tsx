@@ -8,10 +8,9 @@ import Link from 'next/link';
 import { GaugeResult } from '@/components/GaugeResult';
 import RadarChart from '@/components/RadarChart';
 import { CATEGORIES, Question } from '@/lib/types';
-import { getPercentile, QUIZ_QUESTIONS } from '@/lib/quiz-data'; // 1. IMPORTA A LISTA DE PERGUNTAS
-import { QuestionReview } from '@/components/QuestionReview'; // 2. IMPORTA O NOVO COMPONENTE
+import { getPercentile, QUIZ_QUESTIONS } from '@/lib/quiz-data';
+import { QuestionReview } from '@/components/QuestionReview';
 
-// 3. ATUALIZA A INTERFACE PARA RECEBER OS DADOS DA REVISÃO
 interface FullQuizResults {
   id: string;
   scoreRaw: number;
@@ -54,15 +53,18 @@ export default function ResultadoPage() {
         const percentile = getPercentile(data.result.scoreRaw);
         setResults({ ...data.result, percentile });
         setStatus('success');
-      } catch (error: any) {
-        setErrorMessage(error.message);
+      } catch (error: unknown) { // CORREÇÃO: 'any' trocado para 'unknown'
+        if (error instanceof Error) {
+          setErrorMessage(error.message);
+        } else {
+          setErrorMessage('Ocorreu um erro desconhecido');
+        }
         setStatus('error');
       }
     };
     fetchResult();
   }, [quizId]);
   
-  // 4. LÓGICA PARA RECONSTRUIR A ORDEM DAS PERGUNTAS
   const questionsInOrder = results?.questionIds.map(id => 
     QUIZ_QUESTIONS.find(q => q.id === id)
   ).filter((q): q is Question => q !== undefined);
@@ -174,7 +176,6 @@ export default function ResultadoPage() {
           </button>
         </div>
         
-        {/* --- 5. NOVA SEÇÃO DE REVISÃO DAS RESPOSTAS --- */}
         <section className="mt-20 pt-16 border-t border-white/10">
           <div className="text-center mb-12">
             <div className="flex items-center justify-center gap-3 mb-6">
