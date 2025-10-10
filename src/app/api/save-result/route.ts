@@ -1,21 +1,14 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
+import { supabase } from '@/lib/supabaseClient'; // Importa nosso novo conector
 
+// A interface Payload continua a mesma
 interface Payload {
-  id: string;
-  price: number; // Inclui a propriedade de preço
-  userInfo: {
-    name: string;
-    surname: string;
-    email: string;
-    phone: string;
-  };
+  id: string; // Este será nosso 'quiz_id'
+  price: number;
+  userInfo: { name: string; surname: string; email: string; phone: string; };
   scoreRaw: number;
   qiEstimated: number;
-  percentile: number;
   categoryScores: Record<string, number>;
-  finishedAt: string;
 }
 
 export async function POST(request: Request) {
@@ -26,58 +19,32 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Dados incompletos' }, { status: 400 });
     }
 
-    const { id, userInfo, qiEstimated, scoreRaw, finishedAt, categoryScores, price } = data;
+    // Prepara o objeto para ser inserido no banco de dados,
+    // alinhando os nomes das propriedades com as colunas que criamos
+    const dataToInsert = {
+      quiz_id: data.id,
+      price: data.price,
+      user_info: data.userInfo, // Salva o objeto JSON diretamente
+      qi_estimated: data.qiEstimated,
+      score_raw: data.scoreRaw,
+      category_scores: data.categoryScores, // Salva o objeto JSON diretamente
+      // A coluna 'status' já terá o valor padrão 'PAGAMENTO_PENDENTE'
+    };
 
-    // Lógica correta para formatar a data no fuso horário local
-    const date = new Date(finishedAt);
-    const pad = (num: number) => String(num).padStart(2, '0');
-    const year = date.getFullYear();
-    const month = pad(date.getMonth() + 1);
-    const day = pad(date.getDate());
-    const hours = pad(date.getHours());
-    const minutes = pad(date.getMinutes());
-    const seconds = pad(date.getSeconds());
-    const finishedDate = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+    // Insere os dados na tabela 'results' do Supabase
+    const { error } = await supabase
+      .from('results')
+      .insert([dataToInsert]);
 
-    // Ordem correta das colunas na linha do CSV
-    const csvRow = [
-      id,
-      finishedDate,
-      price,
-      userInfo.name,
-      userInfo.surname,
-      userInfo.email,
-      userInfo.phone,
-      qiEstimated,
-      scoreRaw,
-      ...Object.values(categoryScores),
-      'PAGAMENTO_PENDENTE'
-    ].join(',') + '\n';
-
-    // Ordem correta das colunas no cabeçalho
-    const csvHeader = 'ID_do_Quiz,Data,Preco,Nome,Sobrenome,Email,Telefone,QI_Estimado,Pontos_Acertos,' + Object.keys(categoryScores).join(',') + ',Status\n';
-
-    const filePath = path.join(process.cwd(), 'data', 'results.csv');
-    const dirPath = path.join(process.cwd(), 'data');
-
-    try {
-      await fs.access(dirPath);
-    } catch {
-      await fs.mkdir(dirPath, { recursive: true });
-    }
-    
-    try {
-      await fs.access(filePath);
-    } catch {
-      await fs.writeFile(filePath, csvHeader);
+    // Se houver um erro na inserção, o Supabase nos informará
+    if (error) {
+      throw error;
     }
 
-    await fs.appendFile(filePath, csvRow);
-
-    return NextResponse.json({ success: true, message: 'Dados salvos com status pendente.' });
+    return NextResponse.json({ success: true, message: 'Dados salvos no Supabase com sucesso.' });
 
   } catch (error) {
-    console.error('Erro ao salvar os dados:', error);
+    console.error('Erro ao salvar os dados no Supabase:', error);
     return NextResponse.json({ success: false, error: 'Erro interno do servidor.' }, { status: 500 });
   }
 }
