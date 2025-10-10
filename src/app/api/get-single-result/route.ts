@@ -14,25 +14,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'ID do Quiz não fornecido' }, { status: 400 });
     }
 
-    // Busca na tabela 'results' pela linha que tem o 'quiz_id' correspondente
+    // --- MUDANÇA AQUI: Adicionando 'question_ids' e 'answers' ao select ---
     const { data: resultData, error } = await supabaseServer
       .from('results')
-      .select()
+      .select('*, question_ids, answers') // Pede as novas colunas
       .eq('quiz_id', quizId)
-      .single(); // .single() garante que estamos pegando apenas um resultado
+      .single();
 
     if (error) {
-      // Se o Supabase retornar um erro (ex: resultado não encontrado), nós o repassamos
       console.error('Erro do Supabase:', error);
       return NextResponse.json({ success: false, error: 'Resultado não encontrado.' }, { status: 404 });
     }
 
-    // Verifica se o resultado encontrado está de fato pago
     if (resultData.status !== 'PAGO') {
       return NextResponse.json({ success: false, error: 'Este resultado ainda não foi pago.' }, { status: 402 });
     }
 
-    // Formata a resposta para corresponder ao que o frontend espera
+    // Formata a resposta para o frontend
     const finalResult = {
       id: resultData.quiz_id,
       scoreRaw: resultData.score_raw,
@@ -41,6 +39,8 @@ export async function POST(request: Request) {
       finishedAt: resultData.created_at,
       userInfo: resultData.user_info,
       price: resultData.price,
+      questionIds: resultData.question_ids, // Envia para o frontend
+      answers: resultData.answers,           // Envia para o frontend
     };
 
     return NextResponse.json({ success: true, result: finalResult });

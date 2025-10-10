@@ -1,8 +1,5 @@
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
-import jwt from 'jsonwebtoken';
+import { supabaseServer } from '@/lib/supabaseServerClient';
 
 interface Payload {
   quizId: string;
@@ -17,45 +14,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'ID do Quiz não fornecido' }, { status: 400 });
     }
 
-    const filePath = path.join(process.cwd(), 'data', 'results.csv');
+    // Procura na tabela 'results' e atualiza a linha que corresponde ao 'quiz_id'
+    const { error } = await supabaseServer
+      .from('results')
+      .update({ status: 'PAGO' }) // Define o novo valor da coluna 'status'
+      .eq('quiz_id', quizId);    // Onde a coluna 'quiz_id' for igual ao ID recebido
 
-    const fileContent = await fs.readFile(filePath, 'utf-8');
-    const rows = fileContent.split('\n');
-
-    const headerRow = rows[0];
-    const header = headerRow.split(',').map(h => h.trim());
-    const idIndex = header.findIndex(h => h.trim() === 'ID_do_Quiz');
-    const statusIndex = header.findIndex(h => h.trim() === 'Status');
-    const emailIndex = header.findIndex(h => h.trim() === 'Email');
-
-    if (idIndex === -1 || statusIndex === -1 || emailIndex === -1) {
-      throw new Error('Cabeçalho do CSV inválido ou não encontrado.');
+    if (error) {
+      // Se o Supabase retornar um erro, nós o registramos e informamos
+      console.error('Erro ao atualizar status no Supabase:', error);
+      throw new Error('Falha ao atualizar o status do pagamento no banco de dados.');
     }
 
-    let userFound = false;
-    let userEmail = '';
-    
-    // CORREÇÃO: 'let' trocado para 'const', pois a variável não é reatribuída.
-    const updatedRows = rows.map(row => {
-      if (row.trim() === '') return row;
-      const columns = row.split(',');
-      if (columns[idIndex] && columns[idIndex].trim() === quizId) {
-        columns[statusIndex] = 'PAGO';
-        userFound = true;
-        userEmail = columns[emailIndex].trim();
-        return columns.join(',');
-      }
-      return row;
-    });
-
-    if (!userFound) {
-      return NextResponse.json({ success: false, error: 'ID do Quiz não encontrado no registro.' }, { status: 404 });
-    }
-
-    const updatedContent = updatedRows.join('\n');
-    await fs.writeFile(filePath, updatedContent);
-    
-     // ========================================================================
     // TODO: LÓGICA DE ENVIO DE E-MAIL (A SER IMPLEMENTADA NO FUTURO)
     // ========================================================================
     // Quando você tiver o domínio e a conta no Resend, o código entrará aqui.
@@ -72,15 +42,14 @@ export async function POST(request: Request) {
     //   html: '<h1>Seu QI é: ...</h1>' // Aqui construiremos um e-mail bonito
     // });
     // ========================================================================
-    
+
     return NextResponse.json({ success: true, message: 'Status atualizado para PAGO.' });
 
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-       return NextResponse.json({ success: false, error: 'Arquivo de registros não encontrado.' }, { status: 404 });
+    console.error('Erro geral na API update-status:', error);
+    if (error instanceof Error) {
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
-    
-    console.error('Erro ao atualizar status:', error);
     return NextResponse.json({ success: false, error: 'Erro interno do servidor.' }, { status: 500 });
   }
 }
