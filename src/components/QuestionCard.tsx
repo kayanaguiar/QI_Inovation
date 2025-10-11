@@ -1,46 +1,89 @@
 "use client";
 
-import { Question } from '@/lib/types';
-import { CATEGORIES } from '@/lib/types';
+import { useState, useEffect } from 'react';
+import { Question, CATEGORIES } from '@/lib/types';
+import { Timer } from 'lucide-react';
 
 interface QuestionCardProps {
   question: Question;
   questionNumber: number;
   selectedAnswer: number | null;
   onAnswerSelect: (answerIndex: number) => void;
-  timeRemaining: number;
 }
+
+const MEMORY_DURATION = 7; // 5 segundos para memorizar
 
 export function QuestionCard({ 
   question, 
   questionNumber, 
   selectedAnswer, 
   onAnswerSelect,
-  timeRemaining 
 }: QuestionCardProps) {
   
+  // --- NOVA LÓGICA DE FASES (MEMORIZAÇÃO / PERGUNTA) ---
+  const isMemoryQuestion = question.category === 'memory';
+  const [phase, setPhase] = useState<'memorization' | 'question'>('memorization');
+  const [countdown, setCountdown] = useState(MEMORY_DURATION);
+
+  useEffect(() => {
+    // Reseta o estado para cada nova pergunta
+    setPhase('memorization');
+    setCountdown(MEMORY_DURATION);
+
+    if (isMemoryQuestion) {
+      // Timer para a fase de memorização
+      const memorizationTimer = setTimeout(() => {
+        setPhase('question');
+      }, MEMORY_DURATION * 1000);
+      
+      // Timer para a contagem regressiva visual
+      const countdownInterval = setInterval(() => {
+        setCountdown(prev => (prev > 0 ? prev - 1 : 0));
+      }, 1000);
+
+      // Limpa os timers se o usuário avançar
+      return () => {
+        clearTimeout(memorizationTimer);
+        clearInterval(countdownInterval);
+      };
+    }
+  }, [question.id, isMemoryQuestion]);
+
+  // Renderização da fase de memorização
+  if (isMemoryQuestion && phase === 'memorization') {
+    return (
+      <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-3xl p-6 sm:p-8 text-center">
+        <div className="flex items-center justify-center gap-2 text-yellow-400 mb-6">
+          <Timer className="w-5 h-5" />
+          <span className="font-semibold">Memorize em {countdown}s</span>
+        </div>
+        <div className="min-h-[160px] flex items-center justify-center">
+          <p className="text-3xl sm:text-4xl font-bold text-white tracking-widest" style={{ fontFamily: 'Poppins, sans-serif' }}>
+            {question.prePrompt}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Renderização normal (fase de pergunta para 'memory' ou para todas as outras categorias)
   return (
     <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-3xl p-6 sm:p-8">
-      {/* Category Badge */}
       <div className="flex items-center justify-between mb-6">
         <div className="bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] px-4 py-2 rounded-full">
-          <span className="text-sm font-medium text-white">
-            {CATEGORIES[question.category]}
-          </span>
+          <span className="text-sm font-medium text-white">{CATEGORIES[question.category]}</span>
         </div>
         <div className="text-sm text-[#AAB2C8]">
           Dificuldade: {'★'.repeat(question.difficulty)}{'☆'.repeat(5 - question.difficulty)}
         </div>
       </div>
       
-      {/* Question */}
-      <div className="mb-8">
-        <h2 className="text-xl sm:text-2xl font-bold text-white mb-4 leading-relaxed" style={{ fontFamily: 'Poppins, sans-serif' }}>
+      <div className="mb-8 min-h-[84px] flex items-center">
+        <h2 className="text-xl sm:text-2xl font-semibold leading-relaxed" style={{ fontFamily: 'Poppins, sans-serif' }}>
           {question.prompt}
         </h2>
       </div>
       
-      {/* Options */}
       <div className="space-y-3">
         {question.options.map((option, index) => (
           <button
@@ -64,13 +107,6 @@ export function QuestionCard({
             </div>
           </button>
         ))}
-      </div>
-      
-      {/* Keyboard Hint */}
-      <div className="mt-6 text-center">
-        <p className="text-sm text-[#AAB2C8]">
-          💡 Dica: Use as teclas 1-5 para selecionar rapidamente
-        </p>
       </div>
     </div>
   );

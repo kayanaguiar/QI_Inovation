@@ -2,6 +2,7 @@ export interface Question {
   id: string;
   category: 'logic' | 'visual' | 'numbers' | 'vocabulary' | 'analogies' | 'memory' | 'attention';
   prompt: string;
+  prePrompt?: string;
   options: string[];
   correctIndex: number;
   difficulty: 1 | 2 | 3 | 4 | 5;
