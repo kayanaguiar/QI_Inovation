@@ -365,72 +365,47 @@ export const QUIZ_QUESTIONS: Question[] = [
   {
     id: 'memory_1',
     category: 'memory',
-    prompt: 'Memorize: AZUL, VERDE, AMARELO, ROXO. Qual cor NÃO estava na lista?',
-    options: [
-      'AZUL',
-      'VERDE',
-      'VERMELHO',
-      'AMARELO',
-      'ROXO'
-    ],
+    difficulty: 1,
+    prePrompt: 'AZUL, VERDE, AMARELO, ROXO',
+    prompt: 'Qual cor NÃO estava na lista?',
+    options: [ 'AZUL', 'VERDE', 'VERMELHO', 'AMARELO', 'ROXO' ],
     correctIndex: 2,
-    difficulty: 1
   },
   {
     id: 'memory_2',
     category: 'memory',
-    prompt: 'Sequência mostrada: 7, 3, 9, 1, 5. Qual número estava na 3ª posição?',
-    options: [
-      '7',
-      '3',
-      '9',
-      '1',
-      '5'
-    ],
+    difficulty: 2,
+    prePrompt: '7, 3, 9, 1, 5',
+    prompt: 'Qual número estava na 3ª posição?',
+    options: [ '7', '3', '9', '1', '5' ],
     correctIndex: 2,
-    difficulty: 2
   },
   {
     id: 'memory_3',
     category: 'memory',
-    prompt: 'Palavras apresentadas: CASA, CARRO, GATO, MESA. Quantas começam com C?',
-    options: [
-      '1',
-      '2',
-      '3',
-      '4',
-      '0'
-    ],
+    difficulty: 2,
+    prePrompt: 'CASA, CARRO, GATO, MESA',
+    prompt: 'Quantas palavras começavam com a letra "C"?',
+    options: [ '1', '2', '3', '4', '0' ],
     correctIndex: 1,
-    difficulty: 2
   },
   {
     id: 'memory_4',
     category: 'memory',
-    prompt: 'Números mostrados: 42, 17, 83, 29, 56. Qual é a soma dos dois primeiros?',
-    options: [
-      '59',
-      '71',
-      '45',
-      '39',
-      '67'
-    ],
+    difficulty: 3,
+    prePrompt: '42, 17, 83, 29, 56',
+    prompt: 'Qual era a soma dos dois primeiros números?',
+    options: [ '59', '71', '45', '39', '67' ],
     correctIndex: 0,
-    difficulty: 3
   },
   {
     id: 'memory_5',
     category: 'memory',
-    prompt: 'Lista: PEDRO, ANA, CARLOS, MARIA, JOÃO. Quem estava entre ANA e MARIA?',
-    options: [
-      'PEDRO',
-      'ANA',
-      'CARLOS',
-      'MARIA',
-      'JOÃO'
-    ],
+    difficulty: 3,
+    prePrompt: 'PEDRO, ANA, CARLOS, MARIA, JOÃO',
+    prompt: 'Quem estava entre ANA e MARIA?',
+    options: [ 'PEDRO', 'ANA', 'CARLOS', 'MARIA', 'JOÃO' ],
     correctIndex: 2,
-    difficulty: 3
   },
 
   // Atenção/Cálculo (5 perguntas)
