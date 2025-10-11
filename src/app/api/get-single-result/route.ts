@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
+import jwt from 'jsonwebtoken';
 
 interface Payload {
   quizId: string;
@@ -14,10 +15,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'ID do Quiz não fornecido' }, { status: 400 });
     }
 
-    // --- MUDANÇA AQUI: Adicionando 'question_ids' e 'answers' ao select ---
     const { data: resultData, error } = await supabaseServer
       .from('results')
-      .select('*, question_ids, answers') // Pede as novas colunas
+      .select('*')
       .eq('quiz_id', quizId)
       .single();
 
@@ -30,17 +30,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Este resultado ainda não foi pago.' }, { status: 402 });
     }
 
+    // --- A CORREÇÃO ESTÁ AQUI ---
+    // Garante que 'category_scores' seja um objeto, fazendo o parse se for uma string.
+    let categoryScoresObject = resultData.category_scores;
+    if (typeof categoryScoresObject === 'string') {
+      try {
+        categoryScoresObject = JSON.parse(categoryScoresObject);
+      } catch (e) {
+        console.error("Falha ao fazer parse do category_scores:", e);
+        categoryScoresObject = {}; // Usa um objeto vazio em caso de erro
+      }
+    }
+    
     // Formata a resposta para o frontend
     const finalResult = {
       id: resultData.quiz_id,
       scoreRaw: resultData.score_raw,
       qiEstimated: resultData.qi_estimated,
-      categoryScores: resultData.category_scores,
+      categoryScores: categoryScoresObject, // Usa o objeto corrigido
       finishedAt: resultData.created_at,
       userInfo: resultData.user_info,
       price: resultData.price,
-      questionIds: resultData.question_ids, // Envia para o frontend
-      answers: resultData.answers,           // Envia para o frontend
+      questionIds: resultData.question_ids,
+      answers: resultData.answers,
     };
 
     return NextResponse.json({ success: true, result: finalResult });
