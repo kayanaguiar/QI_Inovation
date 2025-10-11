@@ -1,0 +1,66 @@
+import { NextResponse } from 'next/server';
+import { supabaseServer } from '@/lib/supabaseServerClient';
+import { Resend } from 'resend';
+import { ResultadoEmail } from '@/emails/ResultadoEmail';
+
+interface Payload {
+  quizId: string;
+}
+
+// Inicializa o Resend com a chave de API do seu .env
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+export async function POST(request: Request) {
+  try {
+    const data: Payload = await request.json();
+    const { quizId } = data;
+
+    if (!quizId) {
+      return NextResponse.json({ success: false, error: 'ID do Quiz não fornecido' }, { status: 400 });
+    }
+
+    // 1. Atualiza o status para 'PAGO' no banco de dados
+    const { data: updatedData, error: updateError } = await supabaseServer
+      .from('results')
+      .update({ status: 'PAGO' })
+      .eq('quiz_id', quizId)
+      .select() // .select() faz com que o Supabase retorne os dados da linha atualizada
+      .single();
+
+    if (updateError) {
+      console.error('Erro ao atualizar status no Supabase:', updateError);
+      throw new Error('Falha ao atualizar o status do pagamento.');
+    }
+
+    if (!updatedData) {
+      throw new Error('Não foi possível encontrar os dados atualizados após o update.');
+    }
+
+    // 2. Com os dados atualizados em mãos, preparamos e enviamos o e-mail
+    const resultData = updatedData;
+    const userEmail = resultData.user_info.email;
+    const userName = resultData.user_info.name;
+    const resultUrl = `https://qiinovation.com.br/resultado/${resultData.quiz_id}`; // << SUBSTITUA PELO SEU DOMÍNIO!
+
+    // Monta o corpo do e-mail em HTML
+    await resend.emails.send({
+      from: 'QI Inovation <resultados@qiinovation.com.br>', // << E AQUI TAMBÉM!
+      to: [userEmail],
+      subject: `Seu Resultado do Teste de QI Está Pronto, ${userName}!`,
+      react: <ResultadoEmail 
+                userName={userName} 
+                qiScore={resultData.qi_estimated} 
+                resultUrl={resultUrl} 
+             />,
+    });
+
+    return NextResponse.json({ success: true, message: 'Status atualizado e e-mail enviado.' });
+
+  } catch (error) {
+    console.error('Erro geral na API update-status:', error);
+    if (error instanceof Error) {
+        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    }
+    return NextResponse.json({ success: false, error: 'Erro interno do servidor.' }, { status: 500 });
+  }
+}
