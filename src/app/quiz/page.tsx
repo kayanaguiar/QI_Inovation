@@ -184,7 +184,6 @@ export default function QuizPage() {
           questionNumber={quizState.currentQuestion + 1}
           selectedAnswer={quizState.answers[quizState.currentQuestion]}
           onAnswerSelect={handleAnswerSelect}
-          timeRemaining={quizState.timeRemaining}
         />
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-8">
           <button

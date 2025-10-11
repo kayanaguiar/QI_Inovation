@@ -9,6 +9,7 @@ interface QuestionCardProps {
   questionNumber: number;
   selectedAnswer: number | null;
   onAnswerSelect: (answerIndex: number) => void;
+  // A prop 'timeRemaining' foi removida daqui, pois não é mais necessária.
 }
 
 const MEMORY_DURATION = 7; // 5 segundos para memorizar
@@ -20,42 +21,39 @@ export function QuestionCard({
   onAnswerSelect,
 }: QuestionCardProps) {
   
-  // --- NOVA LÓGICA DE FASES (MEMORIZAÇÃO / PERGUNTA) ---
   const isMemoryQuestion = question.category === 'memory';
-  const [phase, setPhase] = useState<'memorization' | 'question'>('memorization');
+  const [phase, setPhase] = useState<'memorization' | 'question'>(isMemoryQuestion ? 'memorization' : 'question');
   const [countdown, setCountdown] = useState(MEMORY_DURATION);
 
   useEffect(() => {
     // Reseta o estado para cada nova pergunta
-    setPhase('memorization');
+    setPhase(isMemoryQuestion ? 'memorization' : 'question');
     setCountdown(MEMORY_DURATION);
 
     if (isMemoryQuestion) {
-      // Timer para a fase de memorização
       const memorizationTimer = setTimeout(() => {
         setPhase('question');
       }, MEMORY_DURATION * 1000);
       
-      // Timer para a contagem regressiva visual
       const countdownInterval = setInterval(() => {
         setCountdown(prev => (prev > 0 ? prev - 1 : 0));
       }, 1000);
 
-      // Limpa os timers se o usuário avançar
+      // Limpa os timers se o componente for desmontado (usuário avançar)
       return () => {
         clearTimeout(memorizationTimer);
         clearInterval(countdownInterval);
       };
     }
-  }, [question.id, isMemoryQuestion]);
+  }, [question.id, isMemoryQuestion]); // Roda sempre que a pergunta muda
 
-  // Renderização da fase de memorização
+  // Renderização especial para a FASE DE MEMORIZAÇÃO
   if (isMemoryQuestion && phase === 'memorization') {
     return (
       <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-3xl p-6 sm:p-8 text-center">
         <div className="flex items-center justify-center gap-2 text-yellow-400 mb-6">
           <Timer className="w-5 h-5" />
-          <span className="font-semibold">Memorize em {countdown}s</span>
+          <span className="font-semibold">Memorize em {countdown}s...</span>
         </div>
         <div className="min-h-[160px] flex items-center justify-center">
           <p className="text-3xl sm:text-4xl font-bold text-white tracking-widest" style={{ fontFamily: 'Poppins, sans-serif' }}>
@@ -66,7 +64,7 @@ export function QuestionCard({
     );
   }
 
-  // Renderização normal (fase de pergunta para 'memory' ou para todas as outras categorias)
+  // Renderização normal (fase de PERGUNTA para 'memory' ou para todas as outras categorias)
   return (
     <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-3xl p-6 sm:p-8">
       <div className="flex items-center justify-between mb-6">
