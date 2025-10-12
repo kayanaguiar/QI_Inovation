@@ -70,7 +70,7 @@ export default function Home() {
             <p className="text-xl text-[#AAB2C8] mb-8 max-w-3xl mx-auto leading-relaxed">
               35 perguntas rápidas em lógica, padrões, números, vocabulário e mais. 
               <br className="hidden sm:block" />
-              <span className="text-[#00D1B2] font-semibold">Resultado só após Pix.</span>
+              <span className="text-[#00D1B2] font-semibold">Resultado na hora.</span>
             </p>
             
             {/* --- BOTÃO "COMEÇAR AGORA" MODIFICADO --- */}
