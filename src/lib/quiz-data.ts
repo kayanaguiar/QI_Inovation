@@ -500,10 +500,9 @@ export function shuffleArray<T>(array: T[]): T[] {
 }
 
 export function getShuffledQuestions(): Question[] {
-  return shuffleArray(QUIZ_QUESTIONS).map(question => ({
-    ...question,
-    options: shuffleArray(question.options)
-  }));
+  // Agora, apenas a ordem das perguntas é embaralhada.
+  // As opções dentro de cada pergunta permanecem na ordem original.
+  return shuffleArray(QUIZ_QUESTIONS);
 }
 
 export function calculateQI(score: number): number {
