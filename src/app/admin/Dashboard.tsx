@@ -162,7 +162,9 @@ export default function Dashboard() {
     const qiMedio = pagos > 0 ? Math.round(somaQi / pagos) : 0;
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    const novosCadastros7d = results.filter(r => new Date(r.Data) >= sevenDaysAgo).length;
+    const recentEntries = results.filter(r => new Date(r.Data) >= sevenDaysAgo);
+    const uniqueRecentEmails = new Set(recentEntries.map(r => r.Email));
+    const novosJogadores7d = uniqueRecentEmails.size;
     const categoryKeys = Object.keys(CATEGORIES);
     const topScoresCount = categoryKeys.reduce((acc, key) => ({ ...acc, [key]: 0 }), {} as Record<string, number>);
     paidResults.forEach(result => {
@@ -184,7 +186,7 @@ export default function Dashboard() {
     
     return {
       totalCadastros, pagos, pendentes, valorPago, valorEmAberto,
-      taxaConversao, qiMedio, novosCadastros7d, areaDestaque
+      taxaConversao, qiMedio, novosJogadores7d, areaDestaque
     };
   }, [results]);
 
@@ -209,13 +211,13 @@ export default function Dashboard() {
   return (
     <div className="space-y-8">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <StatCard title="Total de Cadastros" value={stats.totalCadastros} icon={Users} />
-        <StatCard title="Cadastros Pagos" value={stats.pagos} icon={UserCheck} />
+        <StatCard title="Total de Jogos" value={stats.totalCadastros} icon={Users} />
+        <StatCard title="Jogos Pagos" value={stats.pagos} icon={UserCheck} />
         <StatCard title="Pagamentos Pendentes" value={stats.pendentes} icon={UserX} />
         <StatCard title="Valor Total Pago" value={stats.valorPago} icon={DollarSign} />
         <StatCard title="Valor em Aberto" value={stats.valorEmAberto} icon={Clock} />
         <StatCard title="Taxa de Conversão" value={stats.taxaConversao} icon={Percent} />
-        <StatCard title="Novos Cadastros (7d)" value={stats.novosCadastros7d} icon={TrendingUp} />
+        <StatCard title="Novos Jogadores (7d)" value={stats.novosJogadores7d || 0} icon={TrendingUp} />
         <StatCard title="QI Médio (Pagantes)" value={stats.qiMedio} icon={BrainCircuit} />
         <StatCard title="Área de Destaque Geral" value={stats.areaDestaque} icon={Star} />
       </div>
