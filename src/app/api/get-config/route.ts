@@ -1,31 +1,30 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
-
-const configPath = path.join(process.cwd(), 'data', 'config.json');
-
-const defaultConfig = {
-  price: 2.0,
-  isPromoActive: false,
-};
-
-async function getConfig() {
-  try {
-    const fileContent = await fs.readFile(configPath, 'utf-8');
-    return JSON.parse(fileContent);
-  } catch (error) {
-    // Se o arquivo não existir, cria com os valores padrão
-    await fs.writeFile(configPath, JSON.stringify(defaultConfig, null, 2));
-    return defaultConfig;
-  }
-}
+import { supabase } from '@/lib/supabaseClient'; // Usamos o cliente PÚBLICO, pois esta API é pública
 
 export async function GET() {
   try {
-    const config = await getConfig();
+    // Busca a única linha (onde id = 1) da nossa tabela 'config'
+    const { data, error } = await supabase
+      .from('config')
+      .select('price, is_promo_active')
+      .eq('id', 1)
+      .single(); // .single() garante que pegamos apenas um objeto, não um array
+
+    if (error) {
+      throw error;
+    }
+
+    // Renomeia 'is_promo_active' para 'isPromoActive' para manter a consistência com o frontend
+    const config = {
+      price: data.price,
+      isPromoActive: data.is_promo_active
+    };
+
     return NextResponse.json(config);
   } catch (error) {
-    console.error('Falha ao ler a configuração:', error);
-    return NextResponse.json({ error: 'Erro ao ler configuração do servidor.' }, { status: 500 });
+    console.error('Falha ao ler a configuração do Supabase:', error);
+    // Retorna uma configuração padrão em caso de erro para não quebrar o site
+    const defaultConfig = { price: 2.0, isPromoActive: false };
+    return NextResponse.json(defaultConfig);
   }
 }
