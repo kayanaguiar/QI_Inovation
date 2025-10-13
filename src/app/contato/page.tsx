@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { Brain, ArrowLeft } from 'lucide-react';
 import ContactForm from './ContactForm'; // Importa o nosso novo componente de cliente
 
-// Agora o metadata pode ser exportado, pois este arquivo não tem mais "use client"
 export const metadata: Metadata = {
   title: 'Contato',
 };
