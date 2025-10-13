@@ -112,7 +112,7 @@ export default function ResultadoPage() {
       const response = await fetch('/api/request-access', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: results.userInfo.email }),
+        body: JSON.stringify({ email: results.userInfo.email, returnLink: true  }),
       });
       const data = await response.json();
 
