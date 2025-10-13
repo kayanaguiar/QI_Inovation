@@ -2,36 +2,33 @@ import { NextResponse } from 'next/server';
 import jwt from 'jsonwebtoken';
 import { Resend } from 'resend';
 import { AcessoResultadosEmail } from '@/emails/AcessoResultadosEmail';
-import { supabaseServer } from '@/lib/supabaseServerClient'; // Importa o conector do Supabase
+import { supabaseServer } from '@/lib/supabaseServerClient';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 interface Payload {
   email: string;
+  // Novo sinalizador opcional
+  returnLink?: boolean; 
 }
 
 export async function POST(request: Request) {
   try {
-    const { email } = await request.json();
+    const { email, returnLink = false } = await request.json();
 
     if (!email) {
       return NextResponse.json({ success: false, error: 'E-mail não fornecido' }, { status: 400 });
     }
 
-    // --- MUDANÇA PRINCIPAL AQUI ---
-    // 1. Verifica se existem resultados pagos para o e-mail fornecido
     const { data: results, error: dbError } = await supabaseServer
       .from('results')
-      .select('quiz_id') // Pede qualquer coluna, só para saber se existe
+      .select('quiz_id')
       .eq('user_info->>email', email)
       .eq('status', 'PAGO')
-      .limit(1); // Só precisamos saber se existe pelo menos 1
+      .limit(1);
 
-    if (dbError) {
-      throw dbError; // Joga o erro para o catch principal
-    }
+    if (dbError) throw dbError;
 
-    // 2. Se houver resultados (o array não estiver vazio), envia o e-mail
     if (results && results.length > 0) {
       const jwtSecret = process.env.JWT_SECRET;
       if (!jwtSecret) throw new Error('A chave secreta JWT não está configurada.');
@@ -40,16 +37,25 @@ export async function POST(request: Request) {
       const accessUrl = new URL('/resultados-da-conta', request.url);
       accessUrl.searchParams.set('token', token);
 
-      await resend.emails.send({
-        from: 'QI Inovation <acesso@qiinovation.com.br>', // SUBSTITUA PELO SEU DOMÍNIO
-        to: [email],
-        subject: 'Seu Link de Acesso aos Resultados - QI Inovation',
-        react: <AcessoResultadosEmail accessUrl={accessUrl.toString()} />,
-      });
+      // --- MUDANÇA PRINCIPAL AQUI ---
+      if (returnLink) {
+        // Se o sinalizador for 'true', apenas retorna o link
+        return NextResponse.json({ 
+          success: true, 
+          message: 'Link de acesso gerado.',
+          magicLink: accessUrl.toString(),
+        });
+      } else {
+        // Senão, envia o e-mail (comportamento padrão)
+        await resend.emails.send({
+          from: 'QI Inovation <acesso@qiinovation.com.br>',
+          to: [email],
+          subject: 'Seu Link de Acesso aos Resultados - QI Inovation',
+          react: <AcessoResultadosEmail accessUrl={accessUrl.toString()} />,
+        });
+      }
     }
-    // Se não houver resultados, a função simplesmente termina aqui, sem enviar e-mail.
-
-    // 3. Retorna uma mensagem de sucesso genérica em ambos os casos
+    
     return NextResponse.json({ 
       success: true, 
       message: 'Solicitação processada.',
