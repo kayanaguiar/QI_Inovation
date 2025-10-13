@@ -65,18 +65,17 @@ export function GaugeResult({ qiScore, percentile, className = "" }: GaugeResult
   const arcCyan   = arcPath(cx, cy, r, valueToAngle(BREAK2, min, max), valueToAngle(max, min, max));
 
   const getScoreColor = (qi: number) => {
-    if (qi >= 130) return "text-green-400";
-    if (qi >= 115) return "text-[#00D1B2]";
-    if (qi >= 85)  return "text-blue-400";
-    if (qi >= 70)  return "text-yellow-400";
+    if (qi >= 115) return "text-blue-400";
+    if (qi >= 85)  return "text-green-400";
+    if (qi >= 70)  return "text-orange-400";
     return "text-orange-400";
   };
   const getScoreLabel = (qi: number) => {
     if (qi >= 130) return "Inteligência Brilhante";
     if (qi >= 115) return "Desempenho Elevado";
-    if (qi >= 85)  return "Inteligência Sólida";
+    if (qi >= 95)  return "Inteligência Sólida";
     if (qi >= 70)  return "Potencial em Desenvolvimento";
-    return "Baixo";
+    return "QI em Desenvolvimento";
   };
 
   return (
