@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { Brain, Share2, RotateCcw, Mail, Trophy, Target, Lightbulb, ArrowLeft, AlertTriangle, BookOpen } from 'lucide-react';
+import { Brain, Share2, RotateCcw, Mail, Trophy, Target, Lightbulb, ArrowLeft, AlertTriangle, BookOpen, List  } from 'lucide-react';
 import Link from 'next/link';
 
 import { GaugeResult } from '@/components/GaugeResult';
@@ -20,6 +20,7 @@ interface FullQuizResults {
   finishedAt: string;
   questionIds: string[];
   answers: (number | null)[];
+  userInfo: { name: string; email: string; };
 }
 
 export default function ResultadoPage() {
@@ -30,6 +31,7 @@ export default function ResultadoPage() {
   const [results, setResults] = useState<FullQuizResults | null>(null);
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [errorMessage, setErrorMessage] = useState('');
+  const [isNavigating, setIsNavigating] = useState(false);
 
   useEffect(() => {
     const fetchResult = async () => {
@@ -101,6 +103,33 @@ export default function ResultadoPage() {
   
   const handleShare = async () => { /* ... sua lógica de compartilhamento ... */ };
   const handleRetake = () => router.push('/quiz');
+  const handleGoToMyResults = async () => {
+    if (!results?.userInfo.email) return;
+
+    setIsNavigating(true);
+    try {
+      // Reutiliza a API de 'request-access' para gerar um token
+      const response = await fetch('/api/request-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: results.userInfo.email }),
+      });
+      const data = await response.json();
+
+      if (response.ok && data.success && data.magicLink) {
+        // Redireciona o usuário para o link mágico gerado
+        router.push(data.magicLink);
+      } else {
+        throw new Error('Falha ao gerar link de acesso.');
+      }
+    } catch (error) {
+      console.error(error);
+      // Se falhar, redireciona para a página de login manual como fallback
+      router.push('/meus-resultados');
+    } finally {
+      setIsNavigating(false);
+    }
+  };
   
   if (status === 'loading') {
     return (
@@ -171,8 +200,20 @@ export default function ResultadoPage() {
           <button onClick={handleShare} className="flex items-center gap-3 bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] text-white px-8 py-4 rounded-2xl font-semibold hover:scale-105 transition-all duration-300 shadow-2xl">
             <Share2 className="w-5 h-5" />Compartilhar Resultado
           </button>
+         <button 
+            onClick={handleGoToMyResults}
+            disabled={isNavigating}
+            className="flex items-center gap-3 bg-white/10 text-white px-8 py-4 rounded-2xl font-semibold hover:bg-white/20 transition-all duration-300 disabled:opacity-50 disabled:cursor-wait"
+          >
+            {isNavigating ? (
+              <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full"></div>
+            ) : (
+              <List className="w-5 h-5" />
+            )}
+            Meus Resultados
+          </button>
           <button onClick={handleRetake} className="flex items-center gap-3 bg-white/10 text-white px-8 py-4 rounded-2xl font-semibold hover:bg-white/20 transition-all duration-300">
-            <RotateCcw className="w-5 h-5" />Refazer com Novas Perguntas
+            <RotateCcw className="w-5 h-5" />Refazer Teste
           </button>
         </div>
         
@@ -180,9 +221,7 @@ export default function ResultadoPage() {
           <div className="text-center mb-12">
             <div className="flex items-center justify-center gap-3 mb-6">
               <BookOpen className="w-10 h-10 text-[#6C5CE7]" />
-              <h2 className="text-3xl sm:text-4xl font-bold text-white" style={{ fontFamily: 'Poppins, sans-serif' }}>
-                Revisão Detalhada
-              </h2>
+              <h2 className="text-3xl sm:text-4xl font-bold text-white">Revisão Detalhada</h2>
             </div>
           </div>
           <div className="max-w-4xl mx-auto space-y-6">

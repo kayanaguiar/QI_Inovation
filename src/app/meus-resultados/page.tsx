@@ -31,7 +31,7 @@ export default function MeusResultadosPage() {
       console.log("Link Mágico (para testes):", result.magicLink);
       
       setStatus('success');
-      setMessage(`Se houver resultados associados a ${email}, um link de acesso foi enviado para sua caixa de entrada.`);
+      setMessage(`Se houver resultados associados a ${email}, um link de acesso será enviado para sua caixa de entrada.`);
 
     } catch (error) {
       console.error('Erro na solicitação de acesso:', error);
@@ -127,7 +127,6 @@ export default function MeusResultadosPage() {
               <CheckCircle className="w-16 h-16 text-green-400 mx-auto mb-4" />
               <h3 className="text-2xl font-bold text-white mb-2">Verifique seu E-mail</h3>
               <p className="text-[#AAB2C8]">{message}</p>
-              <p className="text-xs text-gray-500 mt-4">(Para fins de teste, o link também foi exibido no console do navegador)</p>
             </div>
           )}
         </div>
