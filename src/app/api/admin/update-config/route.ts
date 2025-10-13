@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient'; // Usamos o cliente de SERVIDOR, com poder de escrita
 import jwt from 'jsonwebtoken';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request: Request) {
   // 1. Verificação de segurança (sem alterações)
   try {
