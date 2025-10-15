@@ -92,10 +92,20 @@ export default function QuizPage() {
   
   const handleSkip = () => {
     if (!canSkip || !currentQuestion) return;
-    setQuizState(prev => ({
-      ...prev,
-      skipsUsed: { ...prev.skipsUsed, [currentQuestion.category]: (prev.skipsUsed[currentQuestion.category] || 0) + 1 }
-    }));
+    setQuizState(prev => {
+        const newAnswers = [...prev.answers];
+        newAnswers[prev.currentQuestion] = null;
+
+        return {
+            ...prev,
+            answers: newAnswers,
+            skipsUsed: {
+                ...prev.skipsUsed,
+                [currentQuestion.category]: (prev.skipsUsed[currentQuestion.category] || 0) + 1
+            }
+        };
+    });
+    
     handleNextQuestion();
   };
   
