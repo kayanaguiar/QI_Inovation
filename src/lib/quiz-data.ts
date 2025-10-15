@@ -505,9 +505,15 @@ export function getShuffledQuestions(): Question[] {
   return shuffleArray(QUIZ_QUESTIONS);
 }
 
-export function calculateQI(score: number): number {
-  return Math.round(55 + (score / 35) * 60);
-}
+export const calculateQI = (correctAnswers: number) => {
+  const baseQI = 55;
+  const maxScore = 35;
+  const scorePercentage = correctAnswers / maxScore;
+  
+  const qiScore = baseQI + 90 * Math.pow(scorePercentage, 1.5);
+  
+  return Math.round(qiScore);
+};
 
 export function getPercentile(score: number): number {
   if (!Number.isFinite(score)) return 1;
