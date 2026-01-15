@@ -162,7 +162,7 @@ export async function GET(request: NextRequest) {
         {/* Nome do participante */}
         <p
           style={{
-            fontSize: '36px',
+            fontSize: '50px',
             color: '#AAB2C8',
             margin: 0,
           }}
