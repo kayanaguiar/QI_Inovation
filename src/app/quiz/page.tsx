@@ -43,11 +43,14 @@ export default function QuizPage() {
   const handleFinishQuiz = useCallback(() => {
     if (questions.length === 0) return;
     let correctAnswers = 0;
+    let weightedScore = 0;
+
     for (let i = 0; i < quizState.answers.length; i++) {
       const answer = quizState.answers[i];
       const question = questions[i];
       if (question && answer !== null && answer === question.correctIndex) {
-        correctAnswers++;
+        correctAnswers++; // Continua contando o número de acertos
+        weightedScore += question.difficulty; // Soma a dificuldade da pergunta à pontuação
       }
     }
     
@@ -58,7 +61,8 @@ export default function QuizPage() {
     // CORREÇÃO: 'let' trocado para 'const'
     const results = {
       id: Date.now().toString(),
-      scoreRaw: correctAnswers,
+      scoreRaw: weightedScore, // Agora salvamos a pontuação ponderada aqui
+      correctAnswersCount: correctAnswers,
       qiEstimated: qiScore,
       percentile,
       categoryScores,

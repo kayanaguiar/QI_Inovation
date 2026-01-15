@@ -481,15 +481,37 @@ export const QUIZ_QUESTIONS: Question[] = [
   }
 ];
 
-// Número total de questões
-const MAX_QUESTIONS = 35;
+const MAX_WEIGHTED_SCORE = QUIZ_QUESTIONS.reduce((sum, q) => sum + q.difficulty, 0);
 
-// Tabela simples de percentis para 0..35 acertos
+// 2. A função 'calculateQI' agora usa a 'pontuação ponderada' (weightedScore).
+export const calculateQI = (weightedScore: number) => {
+  const baseQI = 55;
+  // A porcentagem de acertos agora é baseada na pontuação ponderada.
+  const scorePercentage = weightedScore / MAX_WEIGHTED_SCORE;
+  
+  // Usamos a fórmula de curva para um resultado mais dinâmico.
+  const qiScore = baseQI + 90 * Math.pow(scorePercentage, 1.5);
+  
+  return Math.round(qiScore);
+};
+
+// --- NENHUMA MUDANÇA ABAIXO ---
+// O resto do seu código já está correto e pode continuar como está.
+
+// O percentil continua usando a contagem de acertos (0 a 35).
+const MAX_QUESTIONS = 35;
 const PERCENTILE_TABLE: number[] = Array.from(
   { length: MAX_QUESTIONS + 1 },
   (_, score) => Math.max(1, Math.min(99, Math.round((score / MAX_QUESTIONS) * 100)))
 );
 
+export function getPercentile(correctAnswersCount: number): number {
+  if (!Number.isFinite(correctAnswersCount)) return 1;
+  const idx = Math.min(MAX_QUESTIONS, Math.max(0, Math.round(correctAnswersCount)));
+  return PERCENTILE_TABLE[idx] ?? 1;
+}
+
+// Funções de embaralhamento e de pontuação por categoria
 export function shuffleArray<T>(array: T[]): T[] {
   const shuffled = [...array];
   for (let i = shuffled.length - 1; i > 0; i--) {
@@ -500,25 +522,7 @@ export function shuffleArray<T>(array: T[]): T[] {
 }
 
 export function getShuffledQuestions(): Question[] {
-  // Agora, apenas a ordem das perguntas é embaralhada.
-  // As opções dentro de cada pergunta permanecem na ordem original.
   return shuffleArray(QUIZ_QUESTIONS);
-}
-
-export const calculateQI = (correctAnswers: number) => {
-  const baseQI = 55;
-  const maxScore = 35;
-  const scorePercentage = correctAnswers / maxScore;
-  
-  const qiScore = baseQI + 90 * Math.pow(scorePercentage, 1.5);
-  
-  return Math.round(qiScore);
-};
-
-export function getPercentile(score: number): number {
-  if (!Number.isFinite(score)) return 1;
-  const idx = Math.min(MAX_QUESTIONS, Math.max(0, Math.round(score)));
-  return PERCENTILE_TABLE[idx] ?? 1;
 }
 
 export function getCategoryScores(answers: (number | null)[], questions: Question[]): Record<string, number> {
@@ -541,9 +545,11 @@ export function getCategoryScores(answers: (number | null)[], questions: Questio
     }
   });
   
-  // Convert to percentages
+  // Converte para porcentagens
   Object.keys(categoryScores).forEach(category => {
-    categoryScores[category] = Math.round((categoryScores[category] / categoryCounts[category]) * 100);
+    if (categoryCounts[category] > 0) {
+      categoryScores[category] = Math.round((categoryScores[category] / categoryCounts[category]) * 100);
+    }
   });
   
   return categoryScores;
