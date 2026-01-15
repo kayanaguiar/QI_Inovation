@@ -24,7 +24,7 @@ async function loginAction(formData: FormData) {
     
     redirect('/admin');
   } else {
-    redirect('/admin?error=Senha incorreta');
+    redirect('/admin?error=' + encodeURIComponent('Senha incorreta'));
   }
 }
 
@@ -36,9 +36,14 @@ async function logoutAction() {
 }
 
 // O componente da página principal do admin
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   const cookieStore = await cookies();
   const token = cookieStore.get('admin_session');
+  const params = await searchParams;
   let isLoggedIn = false;
 
   if (token) {
@@ -69,12 +74,12 @@ export default async function AdminPage() {
   }
 
   // Se não estiver logado, renderiza o formulário de login
-  return <LoginForm action={loginAction} />;
+  return <LoginForm action={loginAction} error={params.error} />;
 }
 
 
-// O componente do formulário de login, sem alterações
-function LoginForm({ action }: { action: (formData: FormData) => void }) {
+// O componente do formulário de login
+function LoginForm({ action, error }: { action: (formData: FormData) => void; error?: string }) {
     return (
         <div className="min-h-screen bg-[#0F1222] flex items-center justify-center p-4">
             <div className="w-full max-w-sm">
@@ -84,6 +89,11 @@ function LoginForm({ action }: { action: (formData: FormData) => void }) {
                         <h2 className="text-2xl font-bold text-white">Acesso Restrito</h2>
                         <p className="text-[#AAB2C8] text-sm">Painel de Administrador</p>
                     </div>
+                    {error && (
+                        <div className="bg-red-500/20 border border-red-500/30 rounded-xl px-4 py-3 text-red-400 text-sm text-center">
+                            {error}
+                        </div>
+                    )}
                     <div>
                         <label htmlFor="password" className="sr-only">Senha</label>
                         <input
