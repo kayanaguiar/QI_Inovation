@@ -161,26 +161,34 @@ export default function ResultadoClient() {
   };
 
   const shareToInstagram = async () => {
-    const { imageUrl, title, text } = getShareData();
+    if (!results) return;
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+    // Usa a imagem vertical para Stories
+    const storyImageUrl = `${baseUrl}/api/og-image-story?qi=${results.qiEstimated}&percentile=${results.percentile}&name=${encodeURIComponent(results.userInfo.name)}`;
+
     try {
-      const response = await fetch(imageUrl);
+      const response = await fetch(storyImageUrl);
       const blob = await response.blob();
-      const file = new File([blob], `meu-qi-${results?.qiEstimated}.png`, { type: 'image/png' });
+      const file = new File([blob], `meu-qi-${results.qiEstimated}-story.png`, { type: 'image/png' });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
-          title: title,
-          text: text,
         });
       } else {
         // Fallback: baixa a imagem se não suportar compartilhamento de arquivos
-        downloadImage();
-        return;
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `meu-qi-${results.qiEstimated}-story.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
       }
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
-        alert('Erro ao compartilhar. Tente baixar a imagem.');
+        alert('Erro ao compartilhar. Tente novamente.');
       }
     }
     setShowShareMenu(false);
