@@ -149,7 +149,7 @@ export async function GET(request: NextRequest) {
           </div>
           <span
             style={{
-              fontSize: '42px',
+              fontSize: '52px',
               fontWeight: 700,
               color: 'white',
               fontFamily: 'Poppins',
@@ -162,7 +162,7 @@ export async function GET(request: NextRequest) {
         {/* Nome do participante */}
         <p
           style={{
-            fontSize: '28px',
+            fontSize: '36px',
             color: '#AAB2C8',
             margin: 0,
           }}
@@ -235,9 +235,9 @@ export async function GET(request: NextRequest) {
                 marginTop: '8px',
               }}
             >
-              <span style={{ fontSize: '18px', color: '#AAB2C8' }}>55</span>
-              <span style={{ fontSize: '18px', color: '#AAB2C8' }}>100</span>
-              <span style={{ fontSize: '18px', color: '#AAB2C8' }}>145</span>
+              <span style={{ fontSize: '24px', color: '#AAB2C8' }}>55</span>
+              <span style={{ fontSize: '24px', color: '#AAB2C8' }}>100</span>
+              <span style={{ fontSize: '24px', color: '#AAB2C8' }}>145</span>
             </div>
           </div>
 
@@ -251,18 +251,18 @@ export async function GET(request: NextRequest) {
           >
             <p
               style={{
-                fontSize: '24px',
+                fontSize: '32px',
                 color: '#AAB2C8',
                 margin: '0 0 8px 0',
                 textTransform: 'uppercase',
-                letterSpacing: '4px',
+                letterSpacing: '6px',
               }}
             >
               Meu QI
             </p>
             <span
               style={{
-                fontSize: '160px',
+                fontSize: '200px',
                 fontWeight: 700,
                 color: getQiColor(qi),
                 lineHeight: 1,
@@ -273,7 +273,7 @@ export async function GET(request: NextRequest) {
             </span>
             <p
               style={{
-                fontSize: '24px',
+                fontSize: '32px',
                 color: 'white',
                 margin: '16px 0 0 0',
               }}
@@ -287,7 +287,7 @@ export async function GET(request: NextRequest) {
         <div
           style={{
             display: 'flex',
-            padding: '24px 40px',
+            padding: '28px 48px',
             backgroundColor: 'rgba(255, 255, 255, 0.05)',
             border: '1px solid rgba(255, 255, 255, 0.1)',
             borderRadius: '24px',
@@ -296,10 +296,10 @@ export async function GET(request: NextRequest) {
           <p
             style={{
               display: 'flex',
-              fontSize: '26px',
+              fontSize: '34px',
               color: '#AAB2C8',
               margin: 0,
-              gap: '8px',
+              gap: '10px',
             }}
           >
             <span>Me saí melhor que</span>
@@ -314,12 +314,12 @@ export async function GET(request: NextRequest) {
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: '12px',
+            gap: '16px',
           }}
         >
           <p
             style={{
-              fontSize: '28px',
+              fontSize: '36px',
               color: 'white',
               fontWeight: 600,
               margin: 0,
@@ -329,7 +329,7 @@ export async function GET(request: NextRequest) {
           </p>
           <p
             style={{
-              fontSize: '24px',
+              fontSize: '32px',
               color: '#00D1B2',
               margin: 0,
             }}
