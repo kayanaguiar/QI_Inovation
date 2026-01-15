@@ -41,12 +41,12 @@ export async function GET(request: NextRequest) {
   const percentile = searchParams.get('percentile') || '50';
   const name = searchParams.get('name') || 'Participante';
 
-  // Geometria do velocímetro
+  // Geometria do velocímetro (maior)
   const min = 55;
   const max = 145;
-  const cx = 150;
-  const cy = 140;
-  const r = 110;
+  const cx = 200;
+  const cy = 180;
+  const r = 150;
   const BREAK1 = 85;
   const BREAK2 = 115;
 
@@ -58,7 +58,7 @@ export async function GET(request: NextRequest) {
 
   // Calcular posição do ponteiro
   const needleAngle = qiToAngle(qi);
-  const [needleX, needleY] = polar(cx, cy, 80, needleAngle);
+  const [needleX, needleY] = polar(cx, cy, 110, needleAngle);
 
   // Cor do QI baseada no valor
   const getQiColor = (score: number) => {
@@ -187,33 +187,33 @@ export async function GET(request: NextRequest) {
               alignItems: 'center',
             }}
           >
-            <svg width="300" height="160" viewBox="0 0 300 160">
+            <svg width="400" height="200" viewBox="0 0 400 200">
               <path
                 d={arcBg}
                 fill="none"
                 stroke="rgba(255,255,255,0.1)"
-                strokeWidth="14"
+                strokeWidth="18"
                 strokeLinecap="round"
               />
               <path
                 d={arcOrange}
                 fill="none"
                 stroke="#f97316"
-                strokeWidth="12"
+                strokeWidth="16"
                 strokeLinecap="round"
               />
               <path
                 d={arcGreen}
                 fill="none"
                 stroke="#22c55e"
-                strokeWidth="12"
+                strokeWidth="16"
                 strokeLinecap="round"
               />
               <path
                 d={arcCyan}
                 fill="none"
                 stroke="#06b6d4"
-                strokeWidth="12"
+                strokeWidth="16"
                 strokeLinecap="round"
               />
               <line
@@ -222,22 +222,22 @@ export async function GET(request: NextRequest) {
                 x2={needleX}
                 y2={needleY}
                 stroke="#6C5CE7"
-                strokeWidth="5"
+                strokeWidth="6"
                 strokeLinecap="round"
               />
-              <circle cx={cx} cy={cy} r="8" fill="#6C5CE7" />
+              <circle cx={cx} cy={cy} r="10" fill="#6C5CE7" />
             </svg>
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
-                width: '280px',
-                marginTop: '8px',
+                width: '380px',
+                marginTop: '12px',
               }}
             >
-              <span style={{ fontSize: '24px', color: '#AAB2C8' }}>55</span>
-              <span style={{ fontSize: '24px', color: '#AAB2C8' }}>100</span>
-              <span style={{ fontSize: '24px', color: '#AAB2C8' }}>145</span>
+              <span style={{ fontSize: '32px', color: '#AAB2C8' }}>55</span>
+              <span style={{ fontSize: '32px', color: '#AAB2C8' }}>100</span>
+              <span style={{ fontSize: '32px', color: '#AAB2C8' }}>145</span>
             </div>
           </div>
 
@@ -251,18 +251,18 @@ export async function GET(request: NextRequest) {
           >
             <p
               style={{
-                fontSize: '32px',
+                fontSize: '40px',
                 color: '#AAB2C8',
-                margin: '0 0 8px 0',
+                margin: '0 0 12px 0',
                 textTransform: 'uppercase',
-                letterSpacing: '6px',
+                letterSpacing: '8px',
               }}
             >
               Meu QI
             </p>
             <span
               style={{
-                fontSize: '200px',
+                fontSize: '240px',
                 fontWeight: 700,
                 color: getQiColor(qi),
                 lineHeight: 1,
@@ -273,9 +273,9 @@ export async function GET(request: NextRequest) {
             </span>
             <p
               style={{
-                fontSize: '32px',
+                fontSize: '40px',
                 color: 'white',
-                margin: '16px 0 0 0',
+                margin: '20px 0 0 0',
               }}
             >
               QI Estimado
@@ -287,19 +287,19 @@ export async function GET(request: NextRequest) {
         <div
           style={{
             display: 'flex',
-            padding: '28px 48px',
+            padding: '32px 56px',
             backgroundColor: 'rgba(255, 255, 255, 0.05)',
             border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: '24px',
+            borderRadius: '28px',
           }}
         >
           <p
             style={{
               display: 'flex',
-              fontSize: '34px',
+              fontSize: '42px',
               color: '#AAB2C8',
               margin: 0,
-              gap: '10px',
+              gap: '12px',
             }}
           >
             <span>Me saí melhor que</span>
@@ -314,12 +314,12 @@ export async function GET(request: NextRequest) {
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: '16px',
+            gap: '20px',
           }}
         >
           <p
             style={{
-              fontSize: '36px',
+              fontSize: '44px',
               color: 'white',
               fontWeight: 600,
               margin: 0,
@@ -329,7 +329,7 @@ export async function GET(request: NextRequest) {
           </p>
           <p
             style={{
-              fontSize: '32px',
+              fontSize: '40px',
               color: '#00D1B2',
               margin: 0,
             }}
