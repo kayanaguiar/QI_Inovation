@@ -1,12 +1,35 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
-import jwt from 'jsonwebtoken';
+import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 
 interface Payload {
   quizId: string;
 }
 
+// Rate limit: 10 requisições por minuto por IP
+const RATE_LIMIT_OPTIONS = {
+  windowMs: 60 * 1000, // 1 minuto
+  maxRequests: 10,
+};
+
 export async function POST(request: Request) {
+  // Verificar rate limit
+  const clientIP = getClientIP(request);
+  const rateLimitResult = checkRateLimit(`get-single-result:${clientIP}`, RATE_LIMIT_OPTIONS);
+
+  if (!rateLimitResult.allowed) {
+    return NextResponse.json(
+      { success: false, error: 'Muitas requisições. Tente novamente em alguns segundos.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': Math.ceil((rateLimitResult.resetTime - Date.now()) / 1000).toString(),
+          'X-RateLimit-Remaining': '0',
+        },
+      }
+    );
+  }
+
   try {
     const data: Payload = await request.json();
     const { quizId } = data;

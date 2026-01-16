@@ -56,12 +56,14 @@ export default function PagarPage() {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    if (name === 'phone') {
-      const onlyDigits = value.replace(/\D/g, '');
-      setFormData(prev => ({ ...prev, [name]: onlyDigits }));
-    } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
-    }
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  // Handler específico para o IMaskInput (telefone)
+  const handlePhoneAccept = (value: string) => {
+    // O IMaskInput já retorna o valor sem máscara quando usamos unmask
+    const onlyDigits = value.replace(/\D/g, '');
+    setFormData(prev => ({ ...prev, phone: onlyDigits }));
   };
   
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -105,15 +107,36 @@ export default function PagarPage() {
       const parsedResults = JSON.parse(resultsJSON);
       parsedResults.paid = true;
       localStorage.setItem('quizResults', JSON.stringify(parsedResults));
-      try {
-        await fetch('/api/update-status', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ quizId: parsedResults.id }),
-        });
-      } catch (error) {
-        console.error('Falha ao atualizar status para PAGO:', error);
+
+      // Retry com backoff exponencial para garantir que o status seja atualizado
+      const maxRetries = 3;
+      let success = false;
+
+      for (let attempt = 0; attempt < maxRetries && !success; attempt++) {
+        try {
+          const response = await fetch('/api/update-status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ quizId: parsedResults.id }),
+          });
+          if (response.ok) {
+            success = true;
+          } else {
+            throw new Error('Falha na resposta');
+          }
+        } catch (error) {
+          console.error(`Tentativa ${attempt + 1} falhou:`, error);
+          if (attempt < maxRetries - 1) {
+            // Espera 1s, 2s, 4s entre tentativas
+            await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 1000));
+          }
+        }
       }
+
+      // Limpar dados sensíveis do localStorage após pagamento
+      localStorage.removeItem('quizResults');
+      localStorage.removeItem('quizPixData');
+
       router.push(`/resultado/${parsedResults.id}`);
     } else {
       router.push('/');
@@ -122,6 +145,7 @@ export default function PagarPage() {
 
   const handleConfirmExit = () => {
     localStorage.removeItem('quizResults');
+    localStorage.removeItem('quizPixData');
     router.push('/');
   };
   
@@ -183,7 +207,7 @@ export default function PagarPage() {
                 </div>
                 <div>
                   <label htmlFor="phone" className="block text-sm font-medium text-[#AAB2C8] mb-2">Telefone (WhatsApp)</label>
-                  <IMaskInput mask="(00) 00000-0000" id="phone" name="phone" value={formData.phone} onChange={handleInputChange} required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-[#AAB2C8]/50 focus:outline-none focus:border-[#6C5CE7]" placeholder="(99) 99999-9999" />
+                  <IMaskInput mask="(00) 00000-0000" id="phone" name="phone" onAccept={handlePhoneAccept} required className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white placeholder-[#AAB2C8]/50 focus:outline-none focus:border-[#6C5CE7]" placeholder="(99) 99999-9999" />
                 </div>
                 <div>
                   <button type="submit" disabled={isSubmitting} className="w-full mt-4 flex items-center justify-center gap-3 px-8 py-4 rounded-2xl font-semibold text-white bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] hover:scale-105">

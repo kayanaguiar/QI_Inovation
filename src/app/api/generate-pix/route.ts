@@ -1,15 +1,22 @@
 import { NextResponse } from 'next/server';
 import { MercadoPagoConfig, Payment } from 'mercadopago';
-import { supabaseServer } from '@/lib/supabaseServerClient'; // Importamos o conector do Supabase
+import { supabaseServer } from '@/lib/supabaseServerClient';
+import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 
 // Força a Vercel a sempre rodar esta função dinamicamente, evitando cache
 export const dynamic = 'force-dynamic';
 
 // Inicializa o cliente do Mercado Pago fora da função para reutilização
-const client = new MercadoPagoConfig({ 
-  accessToken: process.env.MERCADO_PAGO_ACCESS_TOKEN! 
+const client = new MercadoPagoConfig({
+  accessToken: process.env.MERCADO_PAGO_ACCESS_TOKEN!
 });
 const payment = new Payment(client);
+
+// Rate limit: 3 requisições por minuto por IP (mais restritivo pois gera cobrança)
+const RATE_LIMIT_OPTIONS = {
+  windowMs: 60 * 1000,
+  maxRequests: 3,
+};
 
 // Função auxiliar para salvar logs no Supabase
 async function saveLog(eventName: string, payload: object, email?: string) {
@@ -25,6 +32,18 @@ async function saveLog(eventName: string, payload: object, email?: string) {
 }
 
 export async function POST(request: Request) {
+  // Verificar rate limit
+  const clientIP = getClientIP(request);
+  const rateLimitResult = checkRateLimit(`generate-pix:${clientIP}`, RATE_LIMIT_OPTIONS);
+
+  if (!rateLimitResult.allowed) {
+    await saveLog('GENERATE_PIX_RATE_LIMITED', { ip: clientIP });
+    return NextResponse.json(
+      { error: 'Muitas tentativas. Aguarde um momento antes de tentar novamente.' },
+      { status: 429 }
+    );
+  }
+
   const { amount, email, name, surname } = await request.json();
 
   if (!amount || !email) {
@@ -41,7 +60,8 @@ export async function POST(request: Request) {
       description: 'Acesso ao Resultado - Teste de QI Inovation',
       payment_method_id: 'pix',
       payer: {
-        email: email,
+        // Usar e-mail genérico para evitar que o Mercado Pago envie e-mails ao usuário
+        email: 'pagamento@qiinovation.com.br',
         first_name: name || 'N/A',
         last_name: surname || 'N/A',
       },

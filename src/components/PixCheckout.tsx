@@ -7,6 +7,7 @@ interface PixData {
   paymentId: number;
   qrCode: string;
   qrCodeBase64: string;
+  generatedAt?: number;
 }
 
 interface Props {
@@ -19,15 +20,38 @@ interface Props {
   };
 }
 
+const PIX_DATA_KEY = 'quizPixData';
+const PIX_EXPIRATION_MS = 25 * 60 * 1000; // 25 minutos (PIX expira em 30)
+
 export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
   const [pixData, setPixData] = useState<PixData | null>(null);
-  const [status, setStatus] = useState<'loading' | 'generated' | 'paid' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'generated' | 'paid' | 'error' | 'expired'>('loading');
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
   useEffect(() => {
-    const generatePix = async () => {
+    const loadOrGeneratePix = async () => {
       setStatus('loading');
+
+      // Verificar se já existe um PIX salvo e válido
+      const savedPixData = localStorage.getItem(PIX_DATA_KEY);
+      if (savedPixData) {
+        const parsed: PixData = JSON.parse(savedPixData);
+        const isExpired = parsed.generatedAt && (Date.now() - parsed.generatedAt > PIX_EXPIRATION_MS);
+
+        if (!isExpired && parsed.paymentId && parsed.qrCode) {
+          // Reutilizar PIX existente
+          setPixData(parsed);
+          setStatus('generated');
+          return;
+        } else {
+          // PIX expirado, limpar
+          localStorage.removeItem(PIX_DATA_KEY);
+        }
+      }
+
+      // Gerar novo PIX
       try {
         const response = await fetch('/api/generate-pix', {
           method: 'POST',
@@ -38,7 +62,15 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
         if (!response.ok) {
           throw new Error(data.error || 'Não foi possível gerar a cobrança PIX.');
         }
-        setPixData(data);
+
+        // Salvar no localStorage com timestamp
+        const pixDataWithTimestamp: PixData = {
+          ...data,
+          generatedAt: Date.now()
+        };
+        localStorage.setItem(PIX_DATA_KEY, JSON.stringify(pixDataWithTimestamp));
+
+        setPixData(pixDataWithTimestamp);
         setStatus('generated');
       } catch (err: unknown) {
         if (err instanceof Error) {
@@ -49,15 +81,56 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
         setStatus('error');
       }
     };
+
     if (amount > 0) {
-      generatePix();
+      loadOrGeneratePix();
     }
   }, [amount, userInfo]);
 
+  // Timer de contagem regressiva e verificação de expiração
+  useEffect(() => {
+    if (status !== 'generated' || !pixData?.generatedAt) return;
+
+    const updateTimeLeft = () => {
+      const elapsed = Date.now() - pixData.generatedAt!;
+      const remaining = PIX_EXPIRATION_MS - elapsed;
+
+      if (remaining <= 0) {
+        setStatus('expired');
+        localStorage.removeItem(PIX_DATA_KEY);
+        return false;
+      }
+
+      setTimeLeft(Math.floor(remaining / 1000));
+      return true;
+    };
+
+    // Atualizar imediatamente
+    if (!updateTimeLeft()) return;
+
+    // Atualizar a cada segundo
+    const countdownInterval = setInterval(() => {
+      if (!updateTimeLeft()) {
+        clearInterval(countdownInterval);
+      }
+    }, 1000);
+
+    return () => clearInterval(countdownInterval);
+  }, [status, pixData?.generatedAt]);
+
+  // Polling para verificar pagamento
   useEffect(() => {
     if (status !== 'generated' || !pixData?.paymentId) return;
 
     const interval = setInterval(async () => {
+      // Verificar se expirou antes de fazer requisição
+      if (pixData.generatedAt && Date.now() - pixData.generatedAt > PIX_EXPIRATION_MS) {
+        setStatus('expired');
+        localStorage.removeItem(PIX_DATA_KEY);
+        clearInterval(interval);
+        return;
+      }
+
       try {
         const response = await fetch('/api/check-payment', {
             method: 'POST',
@@ -65,10 +138,11 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
             body: JSON.stringify({ paymentId: pixData.paymentId })
         });
         const data = await response.json();
-        
+
         if (data.status === 'approved') {
           setStatus('paid');
           clearInterval(interval);
+          localStorage.removeItem(PIX_DATA_KEY);
           onPaymentConfirmed();
         }
       } catch (err) {
@@ -116,9 +190,44 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo }: Props) {
     );
   }
 
+  if (status === 'expired') {
+    const handleRetry = () => {
+      localStorage.removeItem(PIX_DATA_KEY);
+      setStatus('loading');
+      setPixData(null);
+      setTimeLeft(null);
+    };
+
+    return (
+      <div className="text-center p-8 bg-yellow-900/20 border border-yellow-500/30 rounded-3xl">
+        <AlertTriangle className="w-12 h-12 text-yellow-400 mx-auto mb-4" />
+        <h3 className="text-xl font-bold text-yellow-400">PIX Expirado</h3>
+        <p className="text-yellow-400/80 mt-2 mb-6">O tempo para pagamento acabou.</p>
+        <button
+          onClick={handleRetry}
+          className="bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] text-white px-6 py-3 rounded-xl font-semibold hover:scale-105 transition-transform"
+        >
+          Gerar Novo PIX
+        </button>
+      </div>
+    );
+  }
+
+  // Formatar tempo restante
+  const formatTimeLeft = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
   return (
     <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-3xl p-8 text-center">
       <h3 className="text-xl font-bold text-white mb-4">Pague com PIX para liberar seu resultado</h3>
+      {timeLeft !== null && (
+        <div className={`mb-4 text-sm font-medium ${timeLeft < 120 ? 'text-yellow-400' : 'text-[#AAB2C8]'}`}>
+          Expira em: {formatTimeLeft(timeLeft)}
+        </div>
+      )}
       {pixData && (
         <>
           <img

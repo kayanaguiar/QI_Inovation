@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
+import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 
 // Atualizando a interface para incluir os novos campos
 interface Payload {
@@ -13,12 +14,71 @@ interface Payload {
   answers: (number | null)[]; // Novo campo
 }
 
+// Validação de email
+function isValidEmail(email: string | undefined | null): boolean {
+  if (!email) return false;
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email) && email.length <= 254;
+}
+
+// Validação de telefone brasileiro (10-11 dígitos)
+function isValidPhone(phone: string | undefined | null): boolean {
+  if (!phone) return false;
+  const digits = phone.replace(/\D/g, '');
+  return digits.length >= 10 && digits.length <= 11;
+}
+
+// Validação de nome (2-100 caracteres, sem números)
+function isValidName(name: string | undefined | null): boolean {
+  if (!name) return false;
+  const trimmed = name.trim();
+  return trimmed.length >= 2 && trimmed.length <= 100 && !/\d/.test(trimmed);
+}
+
+// Rate limit: 5 requisições por minuto por IP
+const RATE_LIMIT_OPTIONS = {
+  windowMs: 60 * 1000,
+  maxRequests: 5,
+};
+
 export async function POST(request: Request) {
+  // Verificar rate limit
+  const clientIP = getClientIP(request);
+  const rateLimitResult = checkRateLimit(`save-result:${clientIP}`, RATE_LIMIT_OPTIONS);
+
+  if (!rateLimitResult.allowed) {
+    return NextResponse.json(
+      { success: false, error: 'Muitas requisições. Aguarde um momento.' },
+      { status: 429 }
+    );
+  }
+
   try {
     const data: Payload = await request.json();
 
+    // Validação básica de campos obrigatórios
     if (!data.userInfo || !data.userInfo.email || !data.id) {
       return NextResponse.json({ success: false, error: 'Dados incompletos' }, { status: 400 });
+    }
+
+    // Validação de email
+    if (!isValidEmail(data.userInfo.email)) {
+      return NextResponse.json({ success: false, error: 'E-mail inválido' }, { status: 400 });
+    }
+
+    // Validação de telefone
+    if (!isValidPhone(data.userInfo.phone)) {
+      return NextResponse.json({ success: false, error: 'Telefone inválido. Use 10 ou 11 dígitos.' }, { status: 400 });
+    }
+
+    // Validação de nome
+    if (!isValidName(data.userInfo.name)) {
+      return NextResponse.json({ success: false, error: 'Nome inválido. Use entre 2 e 100 caracteres.' }, { status: 400 });
+    }
+
+    // Validação de sobrenome
+    if (!isValidName(data.userInfo.surname)) {
+      return NextResponse.json({ success: false, error: 'Sobrenome inválido. Use entre 2 e 100 caracteres.' }, { status: 400 });
     }
 
     // Preparando o objeto para o Supabase, incluindo os novos campos

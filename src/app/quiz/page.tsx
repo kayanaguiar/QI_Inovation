@@ -13,6 +13,8 @@ import { Question, QuizState, CATEGORIES } from '@/lib/types';
 
 const BLOCK_TIME = 5 * 60; // 5 minutos por bloco
 const QUESTIONS_PER_BLOCK = 5;
+const QUIZ_STATE_KEY = 'quizProgress';
+const QUIZ_QUESTIONS_KEY = 'quizQuestions';
 
 export default function QuizPage() {
   const router = useRouter();
@@ -27,13 +29,38 @@ export default function QuizPage() {
   });
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
+  // Carregar estado salvo ou criar novo quiz
   useEffect(() => {
-    const shuffledQuestions = getShuffledQuestions();
-    setQuestions(shuffledQuestions);
-    if (shuffledQuestions.length > 0) {
-      setQuizState(prev => ({ ...prev, currentCategory: shuffledQuestions[0].category }));
+    const savedQuestions = localStorage.getItem(QUIZ_QUESTIONS_KEY);
+    const savedState = localStorage.getItem(QUIZ_STATE_KEY);
+
+    if (savedQuestions && savedState) {
+      // Restaurar quiz em andamento
+      const parsedQuestions = JSON.parse(savedQuestions);
+      const parsedState = JSON.parse(savedState);
+      setQuestions(parsedQuestions);
+      setQuizState({
+        ...parsedState,
+        startTime: new Date(parsedState.startTime)
+      });
+    } else {
+      // Iniciar novo quiz
+      const shuffledQuestions = getShuffledQuestions();
+      setQuestions(shuffledQuestions);
+      if (shuffledQuestions.length > 0) {
+        setQuizState(prev => ({ ...prev, currentCategory: shuffledQuestions[0].category }));
+      }
+      // Salvar questões no localStorage
+      localStorage.setItem(QUIZ_QUESTIONS_KEY, JSON.stringify(shuffledQuestions));
     }
   }, []);
+
+  // Salvar estado a cada mudança
+  useEffect(() => {
+    if (questions.length > 0) {
+      localStorage.setItem(QUIZ_STATE_KEY, JSON.stringify(quizState));
+    }
+  }, [quizState, questions.length]);
   
   const currentQuestion = questions[quizState.currentQuestion];
   const currentBlock = currentQuestion ? Math.floor(quizState.currentQuestion / QUESTIONS_PER_BLOCK) : 0;
@@ -74,6 +101,9 @@ export default function QuizPage() {
     };
     
     localStorage.setItem('quizResults', JSON.stringify(results));
+    // Limpar progresso salvo ao finalizar
+    localStorage.removeItem(QUIZ_STATE_KEY);
+    localStorage.removeItem(QUIZ_QUESTIONS_KEY);
     router.push('/pagar');
   }, [quizState.answers, questions, router]);
 
@@ -113,7 +143,12 @@ export default function QuizPage() {
     handleNextQuestion();
   };
   
-  const handleExit = () => router.push('/');
+  const handleExit = () => {
+    // Limpar progresso ao sair voluntariamente
+    localStorage.removeItem(QUIZ_STATE_KEY);
+    localStorage.removeItem(QUIZ_QUESTIONS_KEY);
+    router.push('/');
+  };
 
   useEffect(() => {
     if (quizState.timeRemaining <= 0) {
