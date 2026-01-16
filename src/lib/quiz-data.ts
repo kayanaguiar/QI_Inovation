@@ -498,17 +498,26 @@ export const calculateQI = (weightedScore: number) => {
 // --- NENHUMA MUDANÇA ABAIXO ---
 // O resto do seu código já está correto e pode continuar como está.
 
-// O percentil continua usando a contagem de acertos (0 a 35).
-const MAX_QUESTIONS = 35;
-const PERCENTILE_TABLE: number[] = Array.from(
-  { length: MAX_QUESTIONS + 1 },
-  (_, score) => Math.max(1, Math.min(99, Math.round((score / MAX_QUESTIONS) * 100)))
-);
+// Tabela de percentis baseada no QI (distribuição normal, média 100, desvio 15)
+// Fonte: tabela padrão de distribuição normal de QI
+const QI_PERCENTILE_MAP: Record<number, number> = {
+  55: 1, 56: 1, 57: 1, 58: 1, 59: 1, 60: 1, 61: 1, 62: 1, 63: 1, 64: 1,
+  65: 1, 66: 1, 67: 1, 68: 2, 69: 2, 70: 2, 71: 3, 72: 3, 73: 4, 74: 4,
+  75: 5, 76: 5, 77: 6, 78: 7, 79: 8, 80: 9, 81: 10, 82: 12, 83: 13, 84: 14,
+  85: 16, 86: 18, 87: 19, 88: 21, 89: 23, 90: 25, 91: 27, 92: 30, 93: 32, 94: 34,
+  95: 37, 96: 39, 97: 42, 98: 45, 99: 47, 100: 50, 101: 53, 102: 55, 103: 58, 104: 61,
+  105: 63, 106: 66, 107: 68, 108: 70, 109: 73, 110: 75, 111: 77, 112: 79, 113: 81, 114: 82,
+  115: 84, 116: 86, 117: 87, 118: 88, 119: 90, 120: 91, 121: 92, 122: 93, 123: 94, 124: 95,
+  125: 95, 126: 96, 127: 96, 128: 97, 129: 97, 130: 98, 131: 98, 132: 98, 133: 99, 134: 99,
+  135: 99, 136: 99, 137: 99, 138: 99, 139: 99, 140: 99, 141: 99, 142: 99, 143: 99, 144: 99, 145: 99
+};
 
-export function getPercentile(correctAnswersCount: number): number {
-  if (!Number.isFinite(correctAnswersCount)) return 1;
-  const idx = Math.min(MAX_QUESTIONS, Math.max(0, Math.round(correctAnswersCount)));
-  return PERCENTILE_TABLE[idx] ?? 1;
+export function getPercentile(scoreRaw: number): number {
+  const qi = calculateQI(scoreRaw);
+
+  // Busca na tabela, limitando o QI entre 55 e 145
+  const clampedQI = Math.max(55, Math.min(145, qi));
+  return QI_PERCENTILE_MAP[clampedQI] ?? 50;
 }
 
 // Funções de embaralhamento e de pontuação por categoria
