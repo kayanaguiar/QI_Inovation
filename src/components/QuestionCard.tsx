@@ -12,7 +12,7 @@ interface QuestionCardProps {
   // A prop 'timeRemaining' foi removida daqui, pois não é mais necessária.
 }
 
-const MEMORY_DURATION = 7; // 5 segundos para memorizar
+const MEMORY_DURATION = 4; // 5 segundos para memorizar
 
 export function QuestionCard({ 
   question, 
