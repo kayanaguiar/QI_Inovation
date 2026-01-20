@@ -87,7 +87,7 @@ export default function QuizPage() {
     
     // CORREÇÃO: 'let' trocado para 'const'
     const results = {
-      id: Date.now().toString(),
+      id: crypto.randomUUID(),
       scoreRaw: weightedScore, // Agora salvamos a pontuação ponderada aqui
       correctAnswersCount: correctAnswers,
       qiEstimated: qiScore,

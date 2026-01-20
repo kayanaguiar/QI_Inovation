@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   }
 
   // Loga o início da tentativa de geração do PIX
-  await saveLog('GENERATE_PIX_START', { amount, email }, email);
+  await saveLog('GENERATE_PIX_START', { amount, email, quizId }, email);
 
   try {
     const body = {
