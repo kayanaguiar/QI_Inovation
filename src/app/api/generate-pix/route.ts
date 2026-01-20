@@ -44,9 +44,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const { amount, email, name, surname } = await request.json();
+  const { amount, email, name, surname, quizId } = await request.json();
 
-  if (!amount || !email) {
+  if (!amount || !email || !quizId) {
     await saveLog('GENERATE_PIX_ERROR', { error: 'Dados insuficientes' }, email);
     return NextResponse.json({ error: 'Dados insuficientes' }, { status: 400 });
   }
@@ -75,8 +75,19 @@ export async function POST(request: Request) {
         throw new Error('Resposta inválida da API do Mercado Pago');
     }
 
+    // Salva o paymentId no registro do resultado para o webhook poder identificar
+    const { error: updateError } = await supabaseServer
+      .from('results')
+      .update({ payment_id: String(result.id) })
+      .eq('quiz_id', quizId);
+
+    if (updateError) {
+      console.error('Erro ao salvar payment_id no resultado:', updateError);
+      // Não falha a requisição, apenas loga - o polling ainda funciona como fallback
+    }
+
     // Loga o sucesso da geração do PIX
-    await saveLog('GENERATE_PIX_SUCCESS', { paymentId: result.id, amount }, email);
+    await saveLog('GENERATE_PIX_SUCCESS', { paymentId: result.id, quizId, amount }, email);
 
     return NextResponse.json({
       paymentId: result.id,

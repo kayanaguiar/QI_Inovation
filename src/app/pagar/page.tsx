@@ -15,6 +15,7 @@ interface Config {
 export default function PagarPage() {
   const router = useRouter();
   const [hasResults, setHasResults] = useState(false);
+  const [quizId, setQuizId] = useState<string>('');
   const [config, setConfig] = useState<Config | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
   const [formStep, setFormStep] = useState<'form' | 'payment'>('form');
@@ -51,6 +52,7 @@ export default function PagarPage() {
       router.push(`/resultado/${parsedResults.id}`);
       return;
     }
+    setQuizId(parsedResults.id);
     setHasResults(true);
   }, [router]);
 
@@ -226,10 +228,11 @@ export default function PagarPage() {
               <p className="text-xl text-white font-bold mb-2">Valor a pagar: {config?.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
               <p className="text-lg text-[#AAB2C8] leading-relaxed mt-2">Finalize o pagamento PIX para ver seu resultado.</p>
             </div>
-            <PixCheckout 
+            <PixCheckout
               amount={config?.price || 0}
               onPaymentConfirmed={handlePaymentConfirmed}
               userInfo={formData}
+              quizId={quizId}
             />
           </>
         )}
