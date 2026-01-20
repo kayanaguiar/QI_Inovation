@@ -36,37 +36,46 @@ function validateWebhookSignature(
     return false;
   }
 
-  // Extrair ts e v1 do header x-signature
-  // Formato: "ts=timestamp,v1=hash"
-  const parts = xSignature.split(',');
-  let ts: string | null = null;
-  let hash: string | null = null;
+  try {
+    // Extrair ts e v1 do header x-signature
+    // Formato: "ts=timestamp,v1=hash"
+    const parts = xSignature.split(',');
+    let ts: string | null = null;
+    let hash: string | null = null;
 
-  for (const part of parts) {
-    const [key, value] = part.split('=');
-    if (key === 'ts') ts = value;
-    if (key === 'v1') hash = value;
-  }
+    for (const part of parts) {
+      const [key, value] = part.split('=');
+      if (key === 'ts') ts = value;
+      if (key === 'v1') hash = value;
+    }
 
-  if (!ts || !hash) {
+    if (!ts || !hash) {
+      return false;
+    }
+
+    // Construir o template para validação
+    // Formato: "id:[data.id];request-id:[x-request-id];ts:[ts];"
+    const template = `id:${dataId};request-id:${xRequestId};ts:${ts};`;
+
+    // Gerar HMAC-SHA256
+    const generatedHash = crypto
+      .createHmac('sha256', secret)
+      .update(template)
+      .digest('hex');
+
+    // Comparação segura contra timing attacks
+    const hashBuffer = Buffer.from(hash);
+    const generatedBuffer = Buffer.from(generatedHash);
+
+    // Se tamanhos diferentes, retorna false (mas faz comparação para evitar timing attack)
+    if (hashBuffer.length !== generatedBuffer.length) {
+      return false;
+    }
+
+    return crypto.timingSafeEqual(hashBuffer, generatedBuffer);
+  } catch {
     return false;
   }
-
-  // Construir o template para validação
-  // Formato: "id:[data.id];request-id:[x-request-id];ts:[ts];"
-  const template = `id:${dataId};request-id:${xRequestId};ts:${ts};`;
-
-  // Gerar HMAC-SHA256
-  const generatedHash = crypto
-    .createHmac('sha256', secret)
-    .update(template)
-    .digest('hex');
-
-  // Comparação segura contra timing attacks
-  return crypto.timingSafeEqual(
-    Buffer.from(hash),
-    Buffer.from(generatedHash)
-  );
 }
 
 export async function POST(request: Request) {
@@ -192,9 +201,15 @@ export async function POST(request: Request) {
 
   } catch (error) {
     console.error('Erro no webhook do Mercado Pago:', error);
-    await saveLog('WEBHOOK_FATAL_ERROR', {
-      error: error instanceof Error ? error.message : String(error)
-    });
+    let errorMessage = 'Erro desconhecido';
+    if (error instanceof Error) {
+      errorMessage = error.message;
+    } else if (typeof error === 'object' && error !== null) {
+      errorMessage = JSON.stringify(error);
+    } else {
+      errorMessage = String(error);
+    }
+    await saveLog('WEBHOOK_FATAL_ERROR', { error: errorMessage });
     return NextResponse.json({ error: 'Erro interno' }, { status: 500 });
   }
 }
