@@ -154,11 +154,46 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Pr
     return () => clearInterval(interval);
   }, [status, pixData, onPaymentConfirmed]);
 
-  const copyToClipboard = () => {
-    if (pixData?.qrCode) {
-      navigator.clipboard.writeText(pixData.qrCode);
+  const copyToClipboard = async () => {
+    if (!pixData?.qrCode) return;
+
+    try {
+      // Tenta usar a API moderna do Clipboard
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(pixData.qrCode);
+      } else {
+        // Fallback para navegadores móveis antigos
+        const textArea = document.createElement('textarea');
+        textArea.value = pixData.qrCode;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-9999px';
+        textArea.style.top = '-9999px';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
+    } catch (err) {
+      // Fallback caso a API Clipboard falhe (comum em alguns navegadores móveis)
+      const textArea = document.createElement('textarea');
+      textArea.value = pixData.qrCode;
+      textArea.style.position = 'fixed';
+      textArea.style.left = '-9999px';
+      textArea.style.top = '-9999px';
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2500);
+      } catch {
+        console.error('Falha ao copiar:', err);
+      }
+      document.body.removeChild(textArea);
     }
   };
 
