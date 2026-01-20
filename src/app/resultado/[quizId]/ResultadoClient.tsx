@@ -247,11 +247,69 @@ export default function ResultadoClient() {
 
   if (status === 'loading') {
     return (
-      <div className="min-h-screen bg-[#0F1222] flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin w-12 h-12 border-2 border-[#6C5CE7] border-t-transparent rounded-full mx-auto mb-4"></div>
-          <p className="text-[#AAB2C8]">Carregando seu resultado...</p>
-        </div>
+      <div className="min-h-screen bg-[#0F1222]">
+        {/* Header skeleton */}
+        <header className="border-b border-white/10 bg-black/20 backdrop-blur-sm">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-white/10 rounded-xl animate-pulse"></div>
+                <div className="w-24 h-6 bg-white/10 rounded animate-pulse"></div>
+              </div>
+              <div className="w-16 h-6 bg-white/10 rounded animate-pulse"></div>
+            </div>
+          </div>
+        </header>
+
+        <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          {/* Título skeleton */}
+          <div className="text-center mb-16">
+            <div className="w-16 h-16 bg-white/10 rounded-full mx-auto mb-6 animate-pulse"></div>
+            <div className="w-64 h-10 bg-white/10 rounded mx-auto mb-6 animate-pulse"></div>
+            <div className="w-96 h-6 bg-white/10 rounded mx-auto animate-pulse"></div>
+          </div>
+
+          {/* Gauge e Radar skeleton */}
+          <div className="grid lg:grid-cols-2 gap-12 mb-16">
+            <div className="bg-white/5 border border-white/10 rounded-3xl p-8 flex items-center justify-center">
+              <div className="w-64 h-64 bg-white/10 rounded-full animate-pulse"></div>
+            </div>
+            <div className="bg-white/5 border border-white/10 rounded-3xl p-8 flex items-center justify-center">
+              <div className="w-64 h-64 bg-white/10 rounded-full animate-pulse"></div>
+            </div>
+          </div>
+
+          {/* Cards skeleton */}
+          <div className="grid md:grid-cols-2 gap-8 mb-16">
+            <div className="bg-white/5 border border-white/10 rounded-3xl p-8">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-8 h-8 bg-white/10 rounded animate-pulse"></div>
+                <div className="w-32 h-6 bg-white/10 rounded animate-pulse"></div>
+              </div>
+              <div className="space-y-2">
+                <div className="w-full h-4 bg-white/10 rounded animate-pulse"></div>
+                <div className="w-3/4 h-4 bg-white/10 rounded animate-pulse"></div>
+              </div>
+            </div>
+            <div className="bg-white/5 border border-white/10 rounded-3xl p-8">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-8 h-8 bg-white/10 rounded animate-pulse"></div>
+                <div className="w-32 h-6 bg-white/10 rounded animate-pulse"></div>
+              </div>
+              <div className="space-y-2">
+                <div className="w-full h-4 bg-white/10 rounded animate-pulse"></div>
+                <div className="w-3/4 h-4 bg-white/10 rounded animate-pulse"></div>
+              </div>
+            </div>
+          </div>
+
+          {/* Botões skeleton */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
+            <div className="w-48 h-14 bg-white/10 rounded-2xl animate-pulse"></div>
+            <div className="w-40 h-14 bg-white/10 rounded-2xl animate-pulse"></div>
+            <div className="w-36 h-14 bg-white/10 rounded-2xl animate-pulse"></div>
+          </div>
+        </main>
       </div>
     );
   }

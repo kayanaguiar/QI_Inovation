@@ -81,7 +81,7 @@ export default function QuizPage() {
       }
     }
     
-    const qiScore = calculateQI(correctAnswers);
+    const qiScore = calculateQI(weightedScore);
     const percentile = getPercentile(correctAnswers);
     const categoryScores = getCategoryScores(quizState.answers, questions);
     

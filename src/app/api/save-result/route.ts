@@ -58,12 +58,12 @@ export async function POST(request: Request) {
 
     // Validação básica de campos obrigatórios
     if (!data.userInfo || !data.userInfo.email || !data.id) {
-      return NextResponse.json({ success: false, error: 'Dados incompletos' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'Preencha todos os campos obrigatórios.' }, { status: 400 });
     }
 
     // Validação de email
     if (!isValidEmail(data.userInfo.email)) {
-      return NextResponse.json({ success: false, error: 'E-mail inválido' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'E-mail inválido. Exemplo: nome@email.com' }, { status: 400 });
     }
 
     // Validação de telefone
@@ -105,6 +105,6 @@ export async function POST(request: Request) {
 
   } catch (error) {
     console.error('Erro ao salvar os dados no Supabase:', error);
-    return NextResponse.json({ success: false, error: 'Erro interno do servidor.' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Não foi possível salvar seus dados. Tente novamente.' }, { status: 500 });
   }
 }

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /resultado/
+
+Sitemap: https://www.qiinovation.com.br/sitemap.xml

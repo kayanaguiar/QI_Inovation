@@ -236,12 +236,61 @@ export default function PagarPage() {
   
   if (configLoading || !hasResults) {
     return (
-        <div className="min-h-screen bg-[#0F1222] flex items-center justify-center">
-            <div className="text-center">
-                <div className="animate-spin w-12 h-12 border-2 border-[#6C5CE7] border-t-transparent rounded-full mx-auto mb-4"></div>
-                <p className="text-[#AAB2C8]">Carregando...</p>
+      <div className="min-h-screen bg-[#0F1222] animate-pulse">
+        {/* Header Skeleton */}
+        <header className="border-b border-white/10 bg-black/20">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-white/10 rounded-xl"></div>
+                <div className="h-6 w-28 bg-white/10 rounded"></div>
+              </div>
+              <div className="h-5 w-24 bg-white/10 rounded hidden sm:block"></div>
             </div>
-        </div>
+          </div>
+        </header>
+
+        {/* Main Content Skeleton */}
+        <main className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          {/* Icon */}
+          <div className="text-center mb-12">
+            <div className="w-16 h-16 bg-white/10 rounded-full mx-auto mb-6"></div>
+            {/* Title */}
+            <div className="h-10 w-72 bg-white/10 rounded mx-auto mb-4"></div>
+            {/* Description */}
+            <div className="h-5 w-96 max-w-full bg-white/10 rounded mx-auto"></div>
+          </div>
+
+          {/* Form Card Skeleton */}
+          <div className="bg-white/5 border border-white/10 rounded-3xl p-8">
+            <div className="space-y-6">
+              {/* Name and Surname fields */}
+              <div className="grid sm:grid-cols-2 gap-6">
+                <div>
+                  <div className="h-4 w-12 bg-white/10 rounded mb-2"></div>
+                  <div className="h-12 bg-white/10 rounded-xl"></div>
+                </div>
+                <div>
+                  <div className="h-4 w-20 bg-white/10 rounded mb-2"></div>
+                  <div className="h-12 bg-white/10 rounded-xl"></div>
+                </div>
+              </div>
+              {/* Email field */}
+              <div>
+                <div className="h-4 w-14 bg-white/10 rounded mb-2"></div>
+                <div className="h-12 bg-white/10 rounded-xl"></div>
+              </div>
+              {/* Phone field */}
+              <div>
+                <div className="h-4 w-32 bg-white/10 rounded mb-2"></div>
+                <div className="h-12 bg-white/10 rounded-xl"></div>
+              </div>
+              {/* Button */}
+              <div className="h-14 bg-white/10 rounded-2xl mt-4"></div>
+            </div>
+          </div>
+        </main>
+      </div>
     );
   }
 

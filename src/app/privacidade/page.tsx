@@ -192,7 +192,7 @@ export default function PrivacidadePage() {
                 </div>
                 
                 <p className="text-sm text-[#AAB2C8] text-center mt-6">
-                  Última atualização: {new Date().toLocaleDateString('pt-BR')}
+                  Última atualização: 17/11/2025
                 </p>
               </div>
             </div>

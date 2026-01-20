@@ -154,7 +154,7 @@ export default function TermosPage() {
               
               <div className="mt-12 pt-8 border-t border-white/10 text-center">
                 <p className="text-sm text-[#AAB2C8]">
-                  Última atualização: {new Date().toLocaleDateString('pt-BR')}
+                  Última atualização: 17/11/2025
                 </p>
               </div>
             </div>
