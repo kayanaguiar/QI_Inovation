@@ -115,17 +115,17 @@ export default function PagarPage() {
         console.error('Erro ao verificar status do pagamento:', error);
       }
 
-      // Se já preencheu o formulário antes, carrega os dados e vai direto pro pagamento
-      const formCompleted = localStorage.getItem('quizFormCompleted');
-      if (formCompleted === 'true' || parsedResults.userInfo?.email) {
-        if (parsedResults.userInfo) {
-          setFormData({
-            name: parsedResults.userInfo.name || '',
-            surname: parsedResults.userInfo.surname || '',
-            email: parsedResults.userInfo.email || '',
-            phone: parsedResults.userInfo.phone || '',
-          });
-        }
+      // Se já preencheu o formulário DESTE QUIZ, carrega os dados e vai direto pro pagamento
+      const formCompletedForQuiz = localStorage.getItem('quizFormCompleted');
+      const isFormCompletedForThisQuiz = formCompletedForQuiz === parsedResults.id;
+
+      if (isFormCompletedForThisQuiz && parsedResults.userInfo?.email) {
+        setFormData({
+          name: parsedResults.userInfo.name || '',
+          surname: parsedResults.userInfo.surname || '',
+          email: parsedResults.userInfo.email || '',
+          phone: parsedResults.userInfo.phone || '',
+        });
         setFormStep('payment');
       }
 
@@ -170,7 +170,7 @@ export default function PagarPage() {
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Falha ao salvar os dados.');
       localStorage.setItem('quizResults', JSON.stringify(payload));
-      localStorage.setItem('quizFormCompleted', 'true');
+      localStorage.setItem('quizFormCompleted', payload.id);
       setFormStep('payment');
     } catch (error: unknown) { // CORREÇÃO 2: 'any' trocado por 'unknown'
       if (error instanceof Error) {
