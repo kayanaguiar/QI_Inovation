@@ -42,18 +42,56 @@ export default function PagarPage() {
   }, []);
 
   useEffect(() => {
-    const results = localStorage.getItem('quizResults');
-    if (!results) {
-      router.push('/quiz');
-      return;
-    }
-    const parsedResults = JSON.parse(results);
-    if (parsedResults.paid) {
-      router.push(`/resultado/${parsedResults.id}`);
-      return;
-    }
-    setQuizId(parsedResults.id);
-    setHasResults(true);
+    const checkResultsAndPayment = async () => {
+      const results = localStorage.getItem('quizResults');
+      if (!results) {
+        router.push('/quiz');
+        return;
+      }
+      const parsedResults = JSON.parse(results);
+
+      // Se já marcou como pago localmente, redireciona
+      if (parsedResults.paid) {
+        router.push(`/resultado/${parsedResults.id}`);
+        return;
+      }
+
+      // Verifica no servidor se o pagamento já foi confirmado (ex: via webhook)
+      try {
+        const response = await fetch('/api/check-payment-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quizId: parsedResults.id }),
+        });
+        const data = await response.json();
+
+        if (data.paid) {
+          // Pagamento confirmado via webhook, limpa localStorage e redireciona
+          localStorage.removeItem('quizResults');
+          localStorage.removeItem('quizPixData');
+          router.push(`/resultado/${parsedResults.id}`);
+          return;
+        }
+      } catch (error) {
+        console.error('Erro ao verificar status do pagamento:', error);
+      }
+
+      // Se já preencheu o formulário antes, carrega os dados e vai direto pro pagamento
+      if (parsedResults.userInfo?.name && parsedResults.userInfo?.email) {
+        setFormData({
+          name: parsedResults.userInfo.name,
+          surname: parsedResults.userInfo.surname || '',
+          email: parsedResults.userInfo.email,
+          phone: parsedResults.userInfo.phone || '',
+        });
+        setFormStep('payment');
+      }
+
+      setQuizId(parsedResults.id);
+      setHasResults(true);
+    };
+
+    checkResultsAndPayment();
   }, [router]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
