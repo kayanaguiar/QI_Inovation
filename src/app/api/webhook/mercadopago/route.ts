@@ -133,10 +133,22 @@ export async function POST(request: Request) {
       .single();
 
     if (fetchError || !resultData) {
+      // Log extra para debug: buscar todos os registros recentes para ver qual payment_id está salvo
+      const { data: recentResults } = await supabaseServer
+        .from('results')
+        .select('quiz_id, payment_id, status, created_at')
+        .order('created_at', { ascending: false })
+        .limit(5);
+
       await saveLog('WEBHOOK_ERROR', {
         error: 'Resultado não encontrado para o payment_id',
         paymentId,
-        fetchError
+        fetchError,
+        recentPaymentIds: recentResults?.map(r => ({
+          quizId: r.quiz_id,
+          paymentId: r.payment_id,
+          status: r.status
+        }))
       });
       return NextResponse.json({ received: true });
     }

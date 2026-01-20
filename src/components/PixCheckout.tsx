@@ -8,6 +8,7 @@ interface PixData {
   qrCode: string;
   qrCodeBase64: string;
   generatedAt?: number;
+  quizId?: string;
 }
 
 interface Props {
@@ -35,19 +36,20 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Pr
     const loadOrGeneratePix = async () => {
       setStatus('loading');
 
-      // Verificar se já existe um PIX salvo e válido
+      // Verificar se já existe um PIX salvo e válido PARA ESTE QUIZ
       const savedPixData = localStorage.getItem(PIX_DATA_KEY);
       if (savedPixData) {
         const parsed: PixData = JSON.parse(savedPixData);
         const isExpired = parsed.generatedAt && (Date.now() - parsed.generatedAt > PIX_EXPIRATION_MS);
+        const isSameQuiz = parsed.quizId === quizId;
 
-        if (!isExpired && parsed.paymentId && parsed.qrCode) {
-          // Reutilizar PIX existente
+        if (!isExpired && parsed.paymentId && parsed.qrCode && isSameQuiz) {
+          // Reutilizar PIX existente do mesmo quiz
           setPixData(parsed);
           setStatus('generated');
           return;
         } else {
-          // PIX expirado, limpar
+          // PIX expirado ou de outro quiz, limpar
           localStorage.removeItem(PIX_DATA_KEY);
         }
       }
@@ -64,10 +66,11 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Pr
           throw new Error(data.error || 'Não foi possível gerar a cobrança PIX.');
         }
 
-        // Salvar no localStorage com timestamp
+        // Salvar no localStorage com timestamp e quizId
         const pixDataWithTimestamp: PixData = {
           ...data,
-          generatedAt: Date.now()
+          generatedAt: Date.now(),
+          quizId
         };
         localStorage.setItem(PIX_DATA_KEY, JSON.stringify(pixDataWithTimestamp));
 

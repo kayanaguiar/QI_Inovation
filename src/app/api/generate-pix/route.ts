@@ -76,14 +76,24 @@ export async function POST(request: Request) {
     }
 
     // Salva o paymentId no registro do resultado para o webhook poder identificar
-    const { error: updateError } = await supabaseServer
+    const { error: updateError, data: updateData } = await supabaseServer
       .from('results')
       .update({ payment_id: String(result.id) })
-      .eq('quiz_id', quizId);
+      .eq('quiz_id', quizId)
+      .select('quiz_id, payment_id');
 
     if (updateError) {
-      console.error('Erro ao salvar payment_id no resultado:', updateError);
-      // Não falha a requisição, apenas loga - o polling ainda funciona como fallback
+      await saveLog('GENERATE_PIX_PAYMENT_ID_ERROR', {
+        paymentId: result.id,
+        quizId,
+        error: updateError
+      }, email);
+    } else {
+      await saveLog('GENERATE_PIX_PAYMENT_ID_SAVED', {
+        paymentId: result.id,
+        quizId,
+        updatedRows: updateData?.length || 0
+      }, email);
     }
 
     // Loga o sucesso da geração do PIX
