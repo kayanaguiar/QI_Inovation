@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Clipboard, CheckCircle, AlertTriangle } from 'lucide-react';
 
 interface PixData {
@@ -32,8 +32,18 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Pr
   const [copied, setCopied] = useState(false);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
+  // Ref para evitar chamadas duplicadas
+  const isGeneratingRef = useRef(false);
+  // Ref para armazenar userInfo sem causar re-render
+  const userInfoRef = useRef(userInfo);
+  userInfoRef.current = userInfo;
+
   useEffect(() => {
     const loadOrGeneratePix = async () => {
+      // Evitar chamadas duplicadas
+      if (isGeneratingRef.current) return;
+      isGeneratingRef.current = true;
+
       setStatus('loading');
 
       // Verificar se já existe um PIX salvo e válido PARA ESTE QUIZ
@@ -47,6 +57,7 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Pr
           // Reutilizar PIX existente do mesmo quiz
           setPixData(parsed);
           setStatus('generated');
+          isGeneratingRef.current = false;
           return;
         } else {
           // PIX expirado ou de outro quiz, limpar
@@ -59,7 +70,7 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Pr
         const response = await fetch('/api/generate-pix', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ amount, quizId, ...userInfo }),
+          body: JSON.stringify({ amount, quizId, ...userInfoRef.current }),
         });
         const data = await response.json();
         if (!response.ok) {
@@ -83,13 +94,15 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Pr
           setError('Ocorreu um erro desconhecido');
         }
         setStatus('error');
+      } finally {
+        isGeneratingRef.current = false;
       }
     };
 
     if (amount > 0 && quizId) {
       loadOrGeneratePix();
     }
-  }, [amount, userInfo, quizId]);
+  }, [amount, quizId]);
 
   // Timer de contagem regressiva e verificação de expiração
   useEffect(() => {

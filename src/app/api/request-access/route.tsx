@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { Resend } from 'resend';
 import { AcessoResultadosEmail } from '@/emails/AcessoResultadosEmail';
 import { supabaseServer } from '@/lib/supabaseServerClient';
+import { logger } from '@/lib/logger';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -34,8 +35,9 @@ export async function POST(request: Request) {
       // --- MUDANÇA PRINCIPAL AQUI ---
       if (returnLink) {
         // Se o sinalizador for 'true', apenas retorna o link
-        return NextResponse.json({ 
-          success: true, 
+        await logger.info('REQUEST_ACCESS_LINK_GENERATED', { returnLink: true }, { email });
+        return NextResponse.json({
+          success: true,
           message: 'Link de acesso gerado.',
           magicLink: accessUrl.toString(),
         });
@@ -47,16 +49,21 @@ export async function POST(request: Request) {
           subject: 'Seu Link de Acesso aos Resultados - QI Inovation',
           react: <AcessoResultadosEmail accessUrl={accessUrl.toString()} />,
         });
+        await logger.info('REQUEST_ACCESS_EMAIL_SENT', {}, { email });
       }
+    } else {
+      await logger.info('REQUEST_ACCESS_NO_RESULTS', {}, { email });
     }
-    
-    return NextResponse.json({ 
-      success: true, 
+
+    return NextResponse.json({
+      success: true,
       message: 'Solicitação processada.',
     });
 
   } catch (error: unknown) {
+    const errorDetails = error instanceof Error ? error.message : String(error);
     console.error('Erro ao gerar link de acesso:', error);
+    await logger.error('REQUEST_ACCESS_ERROR', { error: errorDetails });
     if (error instanceof Error) {
         return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }

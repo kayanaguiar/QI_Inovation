@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Brain, Share2, RotateCcw, Trophy, Target, Lightbulb, ArrowLeft, AlertTriangle, BookOpen, List, X, Copy, MessageCircle  } from 'lucide-react';
 import Link from 'next/link';
@@ -36,12 +36,20 @@ export default function ResultadoClient() {
   const [storyImageFile, setStoryImageFile] = useState<File | null>(null);
   const [isLoadingStoryImage, setIsLoadingStoryImage] = useState(false);
 
+  // Ref para evitar chamadas duplicadas (React Strict Mode)
+  const isFetchingRef = useRef(false);
+
   useEffect(() => {
     const fetchResult = async () => {
+      // Evitar chamadas duplicadas
+      if (isFetchingRef.current) return;
+      isFetchingRef.current = true;
+
       setStatus('loading');
       if (!quizId) {
         setStatus('error');
         setErrorMessage('ID do resultado não encontrado na URL.');
+        isFetchingRef.current = false;
         return;
       }
       try {
@@ -65,6 +73,8 @@ export default function ResultadoClient() {
           setErrorMessage('Ocorreu um erro desconhecido');
         }
         setStatus('error');
+      } finally {
+        isFetchingRef.current = false;
       }
     };
     fetchResult();

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { MercadoPagoConfig, Payment } from 'mercadopago';
 import { supabaseServer } from '@/lib/supabaseServerClient';
 import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
+import { logger } from '@/lib/logger';
 
 // Força a Vercel a sempre rodar esta função dinamicamente, evitando cache
 export const dynamic = 'force-dynamic';
@@ -18,26 +19,13 @@ const RATE_LIMIT_OPTIONS = {
   maxRequests: 3,
 };
 
-// Função auxiliar para salvar logs no Supabase
-async function saveLog(eventName: string, payload: object, email?: string) {
-  try {
-    await supabaseServer.from('logs').insert({
-      event_name: eventName,
-      payload: payload,
-      related_email: email
-    });
-  } catch (error) {
-    console.error("Falha ao salvar log no Supabase:", error);
-  }
-}
-
 export async function POST(request: Request) {
   // Verificar rate limit
   const clientIP = getClientIP(request);
   const rateLimitResult = checkRateLimit(`generate-pix:${clientIP}`, RATE_LIMIT_OPTIONS);
 
   if (!rateLimitResult.allowed) {
-    await saveLog('GENERATE_PIX_RATE_LIMITED', { ip: clientIP });
+    await logger.warn('GENERATE_PIX_RATE_LIMITED', { ip: clientIP });
     return NextResponse.json(
       { error: 'Muitas tentativas. Aguarde um momento antes de tentar novamente.' },
       { status: 429 }
@@ -47,12 +35,12 @@ export async function POST(request: Request) {
   const { amount, email, name, surname, quizId } = await request.json();
 
   if (!amount || !email || !quizId) {
-    await saveLog('GENERATE_PIX_ERROR', { error: 'Dados insuficientes' }, email);
+    await logger.error('GENERATE_PIX_ERROR', { error: 'Dados insuficientes' }, { email });
     return NextResponse.json({ error: 'Dados insuficientes' }, { status: 400 });
   }
 
   // Loga o início da tentativa de geração do PIX
-  await saveLog('GENERATE_PIX_START', { amount, email, quizId }, email);
+  await logger.info('GENERATE_PIX_START', { amount, email, quizId }, { email });
 
   try {
     const body = {
@@ -83,21 +71,21 @@ export async function POST(request: Request) {
       .select('quiz_id, payment_id');
 
     if (updateError) {
-      await saveLog('GENERATE_PIX_PAYMENT_ID_ERROR', {
+      await logger.error('GENERATE_PIX_PAYMENT_ID_ERROR', {
         paymentId: result.id,
         quizId,
         error: updateError
-      }, email);
+      }, { email });
     } else {
-      await saveLog('GENERATE_PIX_PAYMENT_ID_SAVED', {
+      await logger.info('GENERATE_PIX_PAYMENT_ID_SAVED', {
         paymentId: result.id,
         quizId,
         updatedRows: updateData?.length || 0
-      }, email);
+      }, { email });
     }
 
     // Loga o sucesso da geração do PIX
-    await saveLog('GENERATE_PIX_SUCCESS', { paymentId: result.id, quizId, amount }, email);
+    await logger.info('GENERATE_PIX_SUCCESS', { paymentId: result.id, quizId, amount }, { email });
 
     return NextResponse.json({
       paymentId: result.id,
@@ -108,9 +96,9 @@ export async function POST(request: Request) {
   } catch (error: unknown) {
     const errorDetails = error instanceof Error ? error.message : String(error);
     console.error('Erro detalhado ao gerar pagamento PIX:', error);
-    
+
     // Loga o erro no Supabase antes de retornar a falha
-    await saveLog('GENERATE_PIX_ERROR', { error: errorDetails, amount }, email);
+    await logger.error('GENERATE_PIX_ERROR', { error: errorDetails, amount }, { email });
 
     return NextResponse.json({ error: 'Falha ao gerar cobrança PIX' }, { status: 500 });
   }

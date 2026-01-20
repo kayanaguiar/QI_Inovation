@@ -4,6 +4,7 @@ import { supabaseServer } from '@/lib/supabaseServerClient';
 import { Resend } from 'resend';
 import { ResultadoEmail } from '@/emails/ResultadoEmail';
 import crypto from 'crypto';
+import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,18 +13,6 @@ const client = new MercadoPagoConfig({
 });
 const payment = new Payment(client);
 const resend = new Resend(process.env.RESEND_API_KEY);
-
-async function saveLog(eventName: string, payload: object, email?: string) {
-  try {
-    await supabaseServer.from('logs').insert({
-      event_name: eventName,
-      payload: payload,
-      related_email: email
-    });
-  } catch (error) {
-    console.error("Falha ao salvar log no Supabase:", error);
-  }
-}
 
 function validateWebhookSignature(
   xSignature: string | null,
@@ -86,12 +75,12 @@ export async function POST(request: Request) {
 
     const body = await request.json();
 
-    await saveLog('WEBHOOK_RECEIVED', { body, hasSignature: !!xSignature });
+    await logger.info('WEBHOOK_RECEIVED', { body, hasSignature: !!xSignature });
 
     // Validar assinatura do webhook
     const dataId = body.data?.id ? String(body.data.id) : '';
     if (!validateWebhookSignature(xSignature, xRequestId, dataId)) {
-      await saveLog('WEBHOOK_INVALID_SIGNATURE', {
+      await logger.warn('WEBHOOK_INVALID_SIGNATURE', {
         xSignature: xSignature ? 'presente' : 'ausente',
         xRequestId: xRequestId ? 'presente' : 'ausente',
         dataId
@@ -107,14 +96,14 @@ export async function POST(request: Request) {
 
     const paymentId = body.data?.id;
     if (!paymentId) {
-      await saveLog('WEBHOOK_ERROR', { error: 'Payment ID não encontrado no webhook', body });
+      await logger.error('WEBHOOK_ERROR', { error: 'Payment ID não encontrado no webhook', body });
       return NextResponse.json({ received: true });
     }
 
     // Buscar detalhes do pagamento no Mercado Pago
     const paymentDetails = await payment.get({ id: paymentId });
 
-    await saveLog('WEBHOOK_PAYMENT_DETAILS', {
+    await logger.info('WEBHOOK_PAYMENT_DETAILS', {
       paymentId,
       status: paymentDetails.status,
       statusDetail: paymentDetails.status_detail
@@ -140,7 +129,7 @@ export async function POST(request: Request) {
         .order('created_at', { ascending: false })
         .limit(5);
 
-      await saveLog('WEBHOOK_ERROR', {
+      await logger.error('WEBHOOK_ERROR', {
         error: 'Resultado não encontrado para o payment_id',
         paymentId,
         fetchError,
@@ -155,7 +144,7 @@ export async function POST(request: Request) {
 
     // Verificar se já foi pago (evitar processamento duplicado)
     if (resultData.status === 'PAGO') {
-      await saveLog('WEBHOOK_ALREADY_PAID', { paymentId, quizId: resultData.quiz_id });
+      await logger.info('WEBHOOK_ALREADY_PAID', { paymentId, quizId: resultData.quiz_id });
       return NextResponse.json({ received: true });
     }
 
@@ -166,7 +155,7 @@ export async function POST(request: Request) {
       .eq('quiz_id', resultData.quiz_id);
 
     if (updateError) {
-      await saveLog('WEBHOOK_UPDATE_ERROR', {
+      await logger.error('WEBHOOK_UPDATE_ERROR', {
         error: 'Falha ao atualizar status',
         paymentId,
         quizId: resultData.quiz_id,
@@ -192,18 +181,18 @@ export async function POST(request: Request) {
             resultUrl: resultUrl,
           }),
         });
-        await saveLog('WEBHOOK_EMAIL_SENT', { paymentId, quizId: resultData.quiz_id, email: userEmail });
+        await logger.info('WEBHOOK_EMAIL_SENT', { paymentId, quizId: resultData.quiz_id }, { email: userEmail });
       } catch (emailError) {
-        await saveLog('WEBHOOK_EMAIL_ERROR', {
+        await logger.error('WEBHOOK_EMAIL_ERROR', {
           error: 'Falha ao enviar email',
           paymentId,
           quizId: resultData.quiz_id,
           emailError
-        });
+        }, { email: userEmail });
       }
     }
 
-    await saveLog('WEBHOOK_SUCCESS', {
+    await logger.info('WEBHOOK_SUCCESS', {
       paymentId,
       quizId: resultData.quiz_id,
       status: 'PAGO'
@@ -221,7 +210,7 @@ export async function POST(request: Request) {
     } else {
       errorMessage = String(error);
     }
-    await saveLog('WEBHOOK_FATAL_ERROR', { error: errorMessage });
+    await logger.critical('WEBHOOK_FATAL_ERROR', { error: errorMessage });
     return NextResponse.json({ error: 'Erro interno' }, { status: 500 });
   }
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
 import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
+import { logger } from '@/lib/logger';
 
 // Atualizando a interface para incluir os novos campos
 interface Payload {
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
   const rateLimitResult = checkRateLimit(`save-result:${clientIP}`, RATE_LIMIT_OPTIONS);
 
   if (!rateLimitResult.allowed) {
+    await logger.warn('SAVE_RESULT_RATE_LIMITED', { ip: clientIP });
     return NextResponse.json(
       { success: false, error: 'Muitas requisições. Aguarde um momento.' },
       { status: 429 }
@@ -101,10 +103,17 @@ export async function POST(request: Request) {
       throw error;
     }
 
+    await logger.info('SAVE_RESULT_SUCCESS', {
+      quizId: data.id,
+      qiEstimated: data.qiEstimated
+    }, { email: data.userInfo.email });
+
     return NextResponse.json({ success: true, message: 'Dados salvos no Supabase com sucesso.' });
 
   } catch (error) {
+    const errorDetails = error instanceof Error ? error.message : String(error);
     console.error('Erro ao salvar os dados no Supabase:', error);
+    await logger.error('SAVE_RESULT_ERROR', { error: errorDetails });
     return NextResponse.json({ success: false, error: 'Não foi possível salvar seus dados. Tente novamente.' }, { status: 500 });
   }
 }

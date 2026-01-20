@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
+import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,9 +22,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ paid: false });
     }
 
-    return NextResponse.json({ paid: data.status === 'PAGO' });
+    const isPaid = data.status === 'PAGO';
+    if (isPaid) {
+      await logger.info('CHECK_PAYMENT_STATUS_PAID', { quizId });
+    }
 
-  } catch {
+    return NextResponse.json({ paid: isPaid });
+
+  } catch (error) {
+    const errorDetails = error instanceof Error ? error.message : String(error);
+    await logger.error('CHECK_PAYMENT_STATUS_ERROR', { error: errorDetails });
     return NextResponse.json({ paid: false });
   }
 }

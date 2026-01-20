@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
 import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
+import { logger } from '@/lib/logger';
 
 interface Payload {
   quizId: string;
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
   const rateLimitResult = checkRateLimit(`get-single-result:${clientIP}`, RATE_LIMIT_OPTIONS);
 
   if (!rateLimitResult.allowed) {
+    await logger.warn('GET_SINGLE_RESULT_RATE_LIMITED', { ip: clientIP });
     return NextResponse.json(
       { success: false, error: 'Muitas requisições. Tente novamente em alguns segundos.' },
       {
@@ -46,10 +48,12 @@ export async function POST(request: Request) {
 
     if (error) {
       console.error('Erro do Supabase:', error);
+      await logger.warn('GET_SINGLE_RESULT_NOT_FOUND', { quizId });
       return NextResponse.json({ success: false, error: 'Resultado não encontrado.' }, { status: 404 });
     }
 
     if (resultData.status !== 'PAGO') {
+      await logger.info('GET_SINGLE_RESULT_NOT_PAID', { quizId });
       return NextResponse.json({ success: false, error: 'Este resultado ainda não foi pago.' }, { status: 402 });
     }
 
@@ -78,10 +82,13 @@ export async function POST(request: Request) {
       answers: resultData.answers,
     };
 
+    await logger.info('GET_SINGLE_RESULT_SUCCESS', { quizId });
     return NextResponse.json({ success: true, result: finalResult });
 
   } catch (error) {
+    const errorDetails = error instanceof Error ? error.message : String(error);
     console.error('Erro geral na API get-single-result:', error);
+    await logger.error('GET_SINGLE_RESULT_ERROR', { error: errorDetails });
     return NextResponse.json({ success: false, error: 'Erro interno do servidor.' }, { status: 500 });
   }
 }

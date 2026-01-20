@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
 import { Resend } from 'resend';
 import { ResultadoEmail } from '@/emails/ResultadoEmail';
+import { logger } from '@/lib/logger';
 
 interface Payload {
   quizId: string;
@@ -47,17 +48,25 @@ export async function POST(request: Request) {
       from: 'QI Inovation <resultados@qiinovation.com.br>', // << E AQUI TAMBÉM!
       to: [userEmail],
       subject: `Seu Resultado do Teste de QI Está Pronto, ${userName}!`,
-      react: <ResultadoEmail 
-                userName={userName} 
-                qiScore={resultData.qi_estimated} 
-                resultUrl={resultUrl} 
+      react: <ResultadoEmail
+                userName={userName}
+                qiScore={resultData.qi_estimated}
+                resultUrl={resultUrl}
              />,
     });
+
+    await logger.info('UPDATE_STATUS_SUCCESS', {
+      quizId,
+      status: 'PAGO',
+      emailSent: true
+    }, { email: userEmail });
 
     return NextResponse.json({ success: true, message: 'Status atualizado e e-mail enviado.' });
 
   } catch (error) {
+    const errorDetails = error instanceof Error ? error.message : String(error);
     console.error('Erro geral na API update-status:', error);
+    await logger.error('UPDATE_STATUS_ERROR', { error: errorDetails });
     if (error instanceof Error) {
         return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }

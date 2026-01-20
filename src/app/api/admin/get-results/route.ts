@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
 import jwt from 'jsonwebtoken';
 import { CATEGORIES } from '@/lib/types';
+import { logger } from '@/lib/logger';
 
 export async function GET() {
   // 1. Verificação de segurança (sem alterações)
@@ -12,6 +13,7 @@ export async function GET() {
     if (!token) throw new Error('Não autorizado');
     jwt.verify(token.value, process.env.JWT_SECRET!);
   } catch {
+    await logger.warn('ADMIN_GET_RESULTS_UNAUTHORIZED', { error: 'Sessão inválida ou expirada' });
     return NextResponse.json({ success: false, error: 'Sessão inválida ou expirada' }, { status: 401 });
   }
 
@@ -62,11 +64,14 @@ export async function GET() {
         ...categoryData
       };
     });
-    
+
+    await logger.info('ADMIN_GET_RESULTS_SUCCESS', { resultCount: results.length });
     return NextResponse.json({ success: true, data: formattedData });
 
   } catch (error) {
+    const errorDetails = error instanceof Error ? error.message : String(error);
     console.error('Erro ao buscar dados para o admin:', error);
+    await logger.error('ADMIN_GET_RESULTS_ERROR', { error: errorDetails });
     return NextResponse.json({ success: false, error: 'Erro ao ler dados do banco.' }, { status: 500 });
   }
 }
