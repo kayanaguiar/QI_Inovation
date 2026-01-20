@@ -5,6 +5,7 @@ import { Resend } from 'resend';
 import { ResultadoEmail } from '@/emails/ResultadoEmail';
 import { logger } from '@/lib/logger';
 import jwt from 'jsonwebtoken';
+import { CATEGORIES } from '@/lib/types';
 
 interface Payload {
   quizId: string;
@@ -55,17 +56,41 @@ export async function POST(request: Request) {
     const resultData = updatedData;
     const userEmail = resultData.user_info.email;
     const userName = resultData.user_info.name;
-    const resultUrl = `https://qiinovation.com.br/resultado/${resultData.quiz_id}`; // << SUBSTITUA PELO SEU DOMÍNIO!
+    const resultUrl = `https://qiinovation.com.br/resultado/${resultData.quiz_id}`;
 
-    // Monta o corpo do e-mail em HTML
+    // Calcular área de destaque
+    let highlightArea: string | undefined;
+    try {
+      let categoryScores = resultData.category_scores || {};
+      if (typeof categoryScores === 'string') {
+        categoryScores = JSON.parse(categoryScores);
+      }
+      let bestCategory = '';
+      let bestScore = -1;
+      Object.entries(categoryScores).forEach(([key, value]) => {
+        const score = Number(value);
+        if (score > bestScore) {
+          bestScore = score;
+          bestCategory = key;
+        }
+      });
+      if (bestCategory && CATEGORIES[bestCategory as keyof typeof CATEGORIES]) {
+        highlightArea = CATEGORIES[bestCategory as keyof typeof CATEGORIES];
+      }
+    } catch {
+      // Se falhar, envia sem área de destaque
+    }
+
+    // Envia o e-mail
     await resend.emails.send({
-      from: 'QI Inovation <resultados@qiinovation.com.br>', // << E AQUI TAMBÉM!
+      from: 'QI Inovation <resultados@qiinovation.com.br>',
       to: [userEmail],
-      subject: `Seu Resultado do Teste de QI Está Pronto, ${userName}!`,
+      subject: `🧠 ${userName}, seu Resultado do Teste de QI Está Pronto!`,
       react: <ResultadoEmail
                 userName={userName}
                 qiScore={resultData.qi_estimated}
                 resultUrl={resultUrl}
+                highlightArea={highlightArea}
              />,
     });
 

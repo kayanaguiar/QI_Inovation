@@ -5,6 +5,7 @@ import { Resend } from 'resend';
 import { ResultadoEmail } from '@/emails/ResultadoEmail';
 import crypto from 'crypto';
 import { logger } from '@/lib/logger';
+import { CATEGORIES } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -169,16 +170,40 @@ export async function POST(request: Request) {
     const userName = resultData.user_info?.name;
     const resultUrl = `https://qiinovation.com.br/resultado/${resultData.quiz_id}`;
 
+    // Calcular área de destaque
+    let highlightArea: string | undefined;
+    try {
+      let categoryScores = resultData.category_scores || {};
+      if (typeof categoryScores === 'string') {
+        categoryScores = JSON.parse(categoryScores);
+      }
+      let bestCategory = '';
+      let bestScore = -1;
+      Object.entries(categoryScores).forEach(([key, value]) => {
+        const score = Number(value);
+        if (score > bestScore) {
+          bestScore = score;
+          bestCategory = key;
+        }
+      });
+      if (bestCategory && CATEGORIES[bestCategory as keyof typeof CATEGORIES]) {
+        highlightArea = CATEGORIES[bestCategory as keyof typeof CATEGORIES];
+      }
+    } catch {
+      // Se falhar, envia sem área de destaque
+    }
+
     if (userEmail && userName) {
       try {
         await resend.emails.send({
           from: 'QI Inovation <resultados@qiinovation.com.br>',
           to: [userEmail],
-          subject: `Seu Resultado do Teste de QI Está Pronto, ${userName}!`,
+          subject: `🧠 ${userName}, seu Resultado do Teste de QI Está Pronto!`,
           react: ResultadoEmail({
             userName: userName,
             qiScore: resultData.qi_estimated,
             resultUrl: resultUrl,
+            highlightArea: highlightArea,
           }),
         });
         await logger.info('WEBHOOK_EMAIL_SENT', { paymentId, quizId: resultData.quiz_id }, { email: userEmail });
