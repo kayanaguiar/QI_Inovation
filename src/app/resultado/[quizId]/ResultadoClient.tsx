@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { Brain, Share2, RotateCcw, Mail, Trophy, Target, Lightbulb, ArrowLeft, AlertTriangle, BookOpen, List, X, Download, Copy, MessageCircle  } from 'lucide-react';
+import { Brain, Share2, RotateCcw, Trophy, Target, Lightbulb, ArrowLeft, AlertTriangle, BookOpen, List, X, Copy, MessageCircle  } from 'lucide-react';
 import Link from 'next/link';
 
 import { GaugeResult } from '@/components/GaugeResult';
@@ -154,25 +154,6 @@ export default function ResultadoClient() {
       alert('Link copiado!');
     } catch {
       prompt('Copie o link:', url);
-    }
-    setShowShareMenu(false);
-  };
-
-  const downloadImage = async () => {
-    const { imageUrl } = getShareData();
-    try {
-      const response = await fetch(imageUrl);
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `meu-qi-${results?.qiEstimated}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.URL.revokeObjectURL(url);
-    } catch {
-      alert('Erro ao baixar imagem. Tente novamente.');
     }
     setShowShareMenu(false);
   };

@@ -269,6 +269,7 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Pr
       )}
       {pixData && (
         <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`data:image/jpeg;base64,${pixData.qrCodeBase64}`}
             alt="QR Code PIX"

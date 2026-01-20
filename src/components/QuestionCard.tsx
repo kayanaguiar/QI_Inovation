@@ -6,18 +6,15 @@ import { Timer } from 'lucide-react';
 
 interface QuestionCardProps {
   question: Question;
-  questionNumber: number;
   selectedAnswer: number | null;
   onAnswerSelect: (answerIndex: number) => void;
-  // A prop 'timeRemaining' foi removida daqui, pois não é mais necessária.
 }
 
 const MEMORY_DURATION = 3; // 3 segundos para memorizar
 
-export function QuestionCard({ 
-  question, 
-  questionNumber, 
-  selectedAnswer, 
+export function QuestionCard({
+  question,
+  selectedAnswer,
   onAnswerSelect,
 }: QuestionCardProps) {
   

@@ -50,7 +50,7 @@ export default async function AdminPage({
     try {
       jwt.verify(token.value, process.env.JWT_SECRET!);
       isLoggedIn = true;
-    } catch (error) {
+    } catch {
       isLoggedIn = false;
     }
   }

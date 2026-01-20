@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const token = cookieStore.get('admin_session');
     if (!token) throw new Error('Não autorizado');
     jwt.verify(token.value, process.env.JWT_SECRET!);
-  } catch (error) {
+  } catch {
     return NextResponse.json({ success: false, error: 'Acesso não autorizado' }, { status: 401 });
   }
 

@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Brain, ArrowLeft, User, ArrowRight, AlertTriangle, PartyPopper } from 'lucide-react';
-import Link from 'next/link';
 import { PixCheckout } from '@/components/PixCheckout';
 import { IMaskInput } from 'react-imask';
 
@@ -231,6 +230,8 @@ export default function PagarPage() {
     localStorage.removeItem('quizResults');
     localStorage.removeItem('quizPixData');
     localStorage.removeItem('quizFormCompleted');
+    localStorage.removeItem('quizProgress');
+    localStorage.removeItem('quizQuestions');
     router.push('/');
   };
   
@@ -299,10 +300,10 @@ export default function PagarPage() {
       <header className="border-b border-white/10 bg-black/20 backdrop-blur-sm">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-3">
+            <button onClick={() => setShowExitConfirm(true)} className="flex items-center gap-3">
               <div className="bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] p-2 rounded-xl"><Brain className="w-6 h-6 text-white" /></div>
               <span className="text-xl font-bold text-white" style={{ fontFamily: 'Poppins, sans-serif' }}>QI Inovation</span>
-            </Link>
+            </button>
             <button onClick={() => setShowExitConfirm(true)} className="flex items-center gap-2 text-[#AAB2C8] hover:text-white transition-colors">
               <ArrowLeft className="w-4 h-4" /><span className="hidden sm:inline">Voltar ao Início</span>
             </button>

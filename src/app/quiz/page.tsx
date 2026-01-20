@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Brain, ArrowRight, SkipForward, LogOut, AlertTriangle } from 'lucide-react';
-import Link from 'next/link';
 
 import { ProgressBar } from '@/components/ProgressBar';
 import { TimerBadge } from '@/components/TimerBadge';
@@ -199,14 +198,14 @@ export default function QuizPage() {
       <header className="border-b border-white/10 bg-black/20 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center gap-3">
+            <button onClick={() => setShowExitConfirm(true)} className="flex items-center gap-3">
               <div className="bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] p-2 rounded-xl">
                 <Brain className="w-6 h-6 text-white" />
               </div>
               <span className="text-xl font-bold text-white" style={{ fontFamily: 'Poppins, sans-serif' }}>
                 QI Inovation
               </span>
-            </Link>
+            </button>
             <div className="flex items-center gap-4">
               <TimerBadge timeRemaining={quizState.timeRemaining} />
               <button
@@ -230,7 +229,6 @@ export default function QuizPage() {
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <QuestionCard
           question={currentQuestion}
-          questionNumber={quizState.currentQuestion + 1}
           selectedAnswer={quizState.answers[quizState.currentQuestion]}
           onAnswerSelect={handleAnswerSelect}
         />

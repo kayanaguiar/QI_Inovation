@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle, XCircle } from 'lucide-react';
-import { Question, CATEGORIES } from '@/lib/types';
+import { Question } from '@/lib/types';
 
 interface Props {
   question: Question;

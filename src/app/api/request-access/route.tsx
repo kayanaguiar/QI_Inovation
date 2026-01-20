@@ -6,12 +6,6 @@ import { supabaseServer } from '@/lib/supabaseServerClient';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-interface Payload {
-  email: string;
-  // Novo sinalizador opcional
-  returnLink?: boolean; 
-}
-
 export async function POST(request: Request) {
   try {
     const { email, returnLink = false } = await request.json();
