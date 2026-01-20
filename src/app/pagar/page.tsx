@@ -24,6 +24,44 @@ export default function PagarPage() {
   const [formError, setFormError] = useState('');
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
+  // Verifica se já pagou quando o app volta ao foco (ex: usuário pagou e voltou)
+  useEffect(() => {
+    const checkPaymentOnFocus = async () => {
+      const results = localStorage.getItem('quizResults');
+      if (!results) return;
+
+      const parsedResults = JSON.parse(results);
+      if (parsedResults.paid) return;
+
+      try {
+        const response = await fetch('/api/check-payment-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quizId: parsedResults.id }),
+        });
+        const data = await response.json();
+
+        if (data.paid) {
+          localStorage.removeItem('quizResults');
+          localStorage.removeItem('quizPixData');
+          localStorage.removeItem('quizFormCompleted');
+          router.push(`/resultado/${parsedResults.id}`);
+        }
+      } catch (error) {
+        console.error('Erro ao verificar pagamento no foco:', error);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkPaymentOnFocus();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [router]);
+
   useEffect(() => {
     const fetchConfig = async () => {
       try {
@@ -69,6 +107,7 @@ export default function PagarPage() {
           // Pagamento confirmado via webhook, limpa localStorage e redireciona
           localStorage.removeItem('quizResults');
           localStorage.removeItem('quizPixData');
+          localStorage.removeItem('quizFormCompleted');
           router.push(`/resultado/${parsedResults.id}`);
           return;
         }
@@ -77,13 +116,16 @@ export default function PagarPage() {
       }
 
       // Se já preencheu o formulário antes, carrega os dados e vai direto pro pagamento
-      if (parsedResults.userInfo?.name && parsedResults.userInfo?.email) {
-        setFormData({
-          name: parsedResults.userInfo.name,
-          surname: parsedResults.userInfo.surname || '',
-          email: parsedResults.userInfo.email,
-          phone: parsedResults.userInfo.phone || '',
-        });
+      const formCompleted = localStorage.getItem('quizFormCompleted');
+      if (formCompleted === 'true' || parsedResults.userInfo?.email) {
+        if (parsedResults.userInfo) {
+          setFormData({
+            name: parsedResults.userInfo.name || '',
+            surname: parsedResults.userInfo.surname || '',
+            email: parsedResults.userInfo.email || '',
+            phone: parsedResults.userInfo.phone || '',
+          });
+        }
         setFormStep('payment');
       }
 
@@ -128,6 +170,7 @@ export default function PagarPage() {
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.error || 'Falha ao salvar os dados.');
       localStorage.setItem('quizResults', JSON.stringify(payload));
+      localStorage.setItem('quizFormCompleted', 'true');
       setFormStep('payment');
     } catch (error: unknown) { // CORREÇÃO 2: 'any' trocado por 'unknown'
       if (error instanceof Error) {
@@ -176,6 +219,7 @@ export default function PagarPage() {
       // Limpar dados sensíveis do localStorage após pagamento
       localStorage.removeItem('quizResults');
       localStorage.removeItem('quizPixData');
+      localStorage.removeItem('quizFormCompleted');
 
       router.push(`/resultado/${parsedResults.id}`);
     } else {
@@ -186,6 +230,7 @@ export default function PagarPage() {
   const handleConfirmExit = () => {
     localStorage.removeItem('quizResults');
     localStorage.removeItem('quizPixData');
+    localStorage.removeItem('quizFormCompleted');
     router.push('/');
   };
   
