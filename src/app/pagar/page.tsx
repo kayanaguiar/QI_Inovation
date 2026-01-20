@@ -44,7 +44,7 @@ export default function PagarPage() {
           localStorage.removeItem('quizResults');
           localStorage.removeItem('quizPixData');
           localStorage.removeItem('quizFormCompleted');
-          router.push(`/resultado/${parsedResults.id}`);
+          router.push(`/resultado/${parsedResults.id}?compra=true`);
         }
       } catch (error) {
         console.error('Erro ao verificar pagamento no foco:', error);
@@ -107,7 +107,7 @@ export default function PagarPage() {
           localStorage.removeItem('quizResults');
           localStorage.removeItem('quizPixData');
           localStorage.removeItem('quizFormCompleted');
-          router.push(`/resultado/${parsedResults.id}`);
+          router.push(`/resultado/${parsedResults.id}?compra=true`);
           return;
         }
       } catch (error) {
@@ -220,7 +220,7 @@ export default function PagarPage() {
       localStorage.removeItem('quizPixData');
       localStorage.removeItem('quizFormCompleted');
 
-      router.push(`/resultado/${parsedResults.id}`);
+      router.push(`/resultado/${parsedResults.id}?compra=true`);
     } else {
       router.push('/');
     }

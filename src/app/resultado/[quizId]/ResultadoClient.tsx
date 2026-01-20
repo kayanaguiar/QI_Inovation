@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { Brain, Share2, RotateCcw, Trophy, Target, Lightbulb, ArrowLeft, AlertTriangle, BookOpen, List, X, Copy, MessageCircle  } from 'lucide-react';
 import Link from 'next/link';
 
@@ -23,9 +23,17 @@ interface FullQuizResults {
   userInfo: { name: string; email: string; };
 }
 
+// Declaração global do fbq para TypeScript
+declare global {
+  interface Window {
+    fbq?: (...args: unknown[]) => void;
+  }
+}
+
 export default function ResultadoClient() {
   const router = useRouter();
   const params = useParams();
+  const searchParams = useSearchParams();
   const quizId = params.quizId as string;
 
   const [results, setResults] = useState<FullQuizResults | null>(null);
@@ -38,6 +46,20 @@ export default function ResultadoClient() {
 
   // Ref para evitar chamadas duplicadas (React Strict Mode)
   const isFetchingRef = useRef(false);
+  const purchaseTrackedRef = useRef(false);
+
+  // Dispara evento de Purchase no Facebook Pixel quando vem de uma compra
+  useEffect(() => {
+    const isCompra = searchParams.get('compra') === 'true';
+
+    if (isCompra && !purchaseTrackedRef.current && typeof window.fbq === 'function') {
+      purchaseTrackedRef.current = true;
+      window.fbq('track', 'Purchase', {
+        currency: 'BRL',
+        value: 0, // Valor será preenchido se necessário
+      });
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const fetchResult = async () => {
