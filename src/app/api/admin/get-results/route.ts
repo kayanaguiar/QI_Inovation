@@ -41,6 +41,7 @@ export async function GET() {
       const newRow = {
         ID_do_Quiz: row.quiz_id,
         Data: new Date(row.created_at).toLocaleString('pt-BR'),
+        Data_ISO: row.created_at, // Data em formato ISO para cálculos
         Preco: row.price,
         Nome: row.user_info?.name || '',
         Sobrenome: row.user_info?.surname || '',
@@ -52,10 +53,20 @@ export async function GET() {
       };
 
       // Pega as pontuações de dentro do objeto 'category_scores' e as adiciona
-      const categoryScores = row.category_scores || {};
-      const categoryData: Record<string, number> = {};
-      Object.keys(CATEGORIES).forEach(key => {
-        categoryData[key] = categoryScores[key] || 0;
+      // Faz parse se vier como string do banco
+      let categoryScores = row.category_scores || {};
+      if (typeof categoryScores === 'string') {
+        try {
+          categoryScores = JSON.parse(categoryScores);
+        } catch {
+          categoryScores = {};
+        }
+      }
+      // Formata com nomes em português e adiciona "%"
+      const categoryData: Record<string, string> = {};
+      Object.entries(CATEGORIES).forEach(([key, label]) => {
+        const value = categoryScores[key] ?? 0;
+        categoryData[`${label} (%)`] = `${value}%`;
       });
 
       // Junta os dados base com os dados das categorias

@@ -2,14 +2,14 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import jwt from 'jsonwebtoken';
 import { LogIn, Power } from 'lucide-react';
-import Dashboard from './Dashboard'; // 1. IMPORTA O NOVO COMPONENTE
+import Dashboard from './Dashboard';
 
-// A função de login que já tínhamos, sem alterações
 async function loginAction(formData: FormData) {
   'use server';
+  const { logger } = await import('@/lib/logger');
 
   const password = formData.get('password');
-  
+
   if (password === process.env.ADMIN_PASSWORD) {
     const sessionToken = jwt.sign({ user: 'admin' }, process.env.JWT_SECRET!, {
       expiresIn: '8h',
@@ -21,16 +21,20 @@ async function loginAction(formData: FormData) {
       maxAge: 60 * 60 * 8,
       path: '/',
     });
-    
+
+    await logger.info('ADMIN_LOGIN_SUCCESS', {});
     redirect('/admin');
   } else {
+    await logger.warn('ADMIN_LOGIN_FAILED', { error: 'Senha incorreta' });
     redirect('/admin?error=' + encodeURIComponent('Senha incorreta'));
   }
 }
 
-// 2. NOVA FUNÇÃO PARA FAZER LOGOUT (SAIR)
 async function logoutAction() {
     'use server';
+    const { logger } = await import('@/lib/logger');
+
+    await logger.info('ADMIN_LOGOUT', {});
     (await cookies()).delete('admin_session');
     redirect('/admin');
 }

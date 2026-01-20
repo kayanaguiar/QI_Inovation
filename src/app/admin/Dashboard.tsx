@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 import { Users, UserCheck, UserX, DollarSign, Clock, TrendingUp, Percent, BrainCircuit, Star, Settings } from 'lucide-react';
 import { CATEGORIES } from '@/lib/types';
 
@@ -162,16 +162,20 @@ export default function Dashboard() {
     const qiMedio = pagos > 0 ? Math.round(somaQi / pagos) : 0;
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    const recentEntries = results.filter(r => new Date(r.Data) >= sevenDaysAgo);
+    const recentEntries = results.filter(r => new Date(r.Data_ISO) >= sevenDaysAgo);
     const uniqueRecentEmails = new Set(recentEntries.map(r => r.Email));
     const novosJogadores7d = uniqueRecentEmails.size;
-    const categoryKeys = Object.keys(CATEGORIES);
-    const topScoresCount = categoryKeys.reduce((acc, key) => ({ ...acc, [key]: 0 }), {} as Record<string, number>);
+    // Mapeia as categorias com seus nomes de coluna no formato "Nome (%)"
+    const categoryEntries = Object.entries(CATEGORIES);
+    const topScoresCount = categoryEntries.reduce((acc, [key]) => ({ ...acc, [key]: 0 }), {} as Record<string, number>);
     paidResults.forEach(result => {
       let bestCategory = '';
       let bestScore = -1;
-      categoryKeys.forEach(key => {
-        const score = Number(result[key] || 0);
+      categoryEntries.forEach(([key, label]) => {
+        // A coluna agora é "Raciocínio Lógico (%)" etc, e o valor é "60%"
+        const columnName = `${label} (%)`;
+        const scoreStr = result[columnName] || '0%';
+        const score = Number(scoreStr.replace('%', ''));
         if (score > bestScore) {
           bestScore = score;
           bestCategory = key;
@@ -194,6 +198,38 @@ export default function Dashboard() {
     { name: 'Pagos', valor: stats.pagos, fill: '#00D1B2' },
     { name: 'Pendentes', valor: stats.pendentes, fill: '#FFD166' },
   ];
+
+  // Dados para o gráfico de vendas por dia (últimos 14 dias)
+  const salesByDayData = useMemo(() => {
+    if (results.length === 0) return [];
+
+    const days = 14;
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+
+    // Cria um mapa com os últimos 14 dias
+    const dayMap: Record<string, { date: string, vendas: number, valor: number }> = {};
+    for (let i = days - 1; i >= 0; i--) {
+      const date = new Date(today);
+      date.setDate(date.getDate() - i);
+      const key = date.toISOString().split('T')[0];
+      const label = date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      dayMap[key] = { date: label, vendas: 0, valor: 0 };
+    }
+
+    // Conta vendas pagas por dia
+    results.forEach(r => {
+      if (r.Status === 'PAGO' && r.Data_ISO) {
+        const dateKey = new Date(r.Data_ISO).toISOString().split('T')[0];
+        if (dayMap[dateKey]) {
+          dayMap[dateKey].vendas += 1;
+          dayMap[dateKey].valor += Number(r.Preco || 0);
+        }
+      }
+    });
+
+    return Object.values(dayMap);
+  }, [results]);
 
   if (status === 'loading') {
     return (
@@ -249,7 +285,7 @@ export default function Dashboard() {
             <div className="bg-white/5 border border-white/10 rounded-2xl p-6 flex flex-col justify-center items-center">
                 <h3 className="text-lg font-bold text-white mb-4">Dados Detalhados</h3>
                 <p className="text-[#AAB2C8] text-center mb-6">Acesse a tabela completa com todos os registros para uma análise aprofundada.</p>
-                <Link 
+                <Link
                 href="/admin/dados-completos"
                 className="w-full text-center bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] text-white px-6 py-3 rounded-xl font-semibold hover:scale-105 transition-all duration-300"
                 >
@@ -257,6 +293,50 @@ export default function Dashboard() {
                 </Link>
             </div>
         </div>
+      </div>
+
+      {/* Gráfico de Vendas por Dia */}
+      <div className="bg-white/5 border border-white/10 rounded-2xl p-6">
+        <h3 className="text-lg font-bold text-white mb-4">Vendas por Dia (Últimos 14 dias)</h3>
+        {salesByDayData.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-[300px] text-[#AAB2C8]">
+            <div className="animate-spin w-8 h-8 border-2 border-[#6C5CE7] border-t-transparent rounded-full mb-4"></div>
+            <p>Carregando dados do gráfico...</p>
+          </div>
+        ) : salesByDayData.every(d => d.vendas === 0) ? (
+          <div className="flex flex-col items-center justify-center h-[300px] text-[#AAB2C8]">
+            <TrendingUp className="w-12 h-12 mb-4 opacity-50" />
+            <p>Nenhuma venda nos últimos 14 dias</p>
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height={300}>
+            <LineChart data={salesByDayData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.1)" />
+              <XAxis dataKey="date" stroke="#AAB2C8" tick={{ fontSize: 12 }} />
+              <YAxis stroke="#AAB2C8" allowDecimals={false} />
+              <Tooltip
+                contentStyle={{
+                  background: '#1C1F3A',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  borderRadius: '1rem',
+                }}
+                formatter={(value: number, name: string) => {
+                  if (name === 'vendas') return [value, 'Vendas'];
+                  if (name === 'valor') return [value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }), 'Valor'];
+                  return [value, name];
+                }}
+              />
+              <Line
+                type="monotone"
+                dataKey="vendas"
+                stroke="#00D1B2"
+                strokeWidth={2}
+                dot={{ fill: '#00D1B2', strokeWidth: 2, r: 4 }}
+                activeDot={{ r: 6, fill: '#00D1B2' }}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        )}
       </div>
     </div>
   );

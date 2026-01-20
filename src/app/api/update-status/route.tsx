@@ -1,8 +1,10 @@
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
 import { Resend } from 'resend';
 import { ResultadoEmail } from '@/emails/ResultadoEmail';
 import { logger } from '@/lib/logger';
+import jwt from 'jsonwebtoken';
 
 interface Payload {
   quizId: string;
@@ -12,6 +14,18 @@ interface Payload {
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function POST(request: Request) {
+  // 1. Verificação de autenticação do admin
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get('admin_session');
+    if (!token) throw new Error('Não autorizado');
+    jwt.verify(token.value, process.env.JWT_SECRET!);
+  } catch {
+    await logger.warn('UPDATE_STATUS_UNAUTHORIZED', { error: 'Tentativa de acesso não autorizado' });
+    return NextResponse.json({ success: false, error: 'Acesso não autorizado' }, { status: 401 });
+  }
+
+  // 2. Processa a requisição
   try {
     const data: Payload = await request.json();
     const { quizId } = data;
