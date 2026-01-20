@@ -24,18 +24,20 @@ export default function ContactForm() {
         body: JSON.stringify({ name, email, message: formMessage }),
       });
 
-      if (!response.ok) {
-        throw new Error('Falha no envio do e-mail.');
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Falha no envio do e-mail.');
       }
 
       setStatus('success');
       setMessage('Sua mensagem foi enviada com sucesso! Responderemos em breve.');
-      (e.target as HTMLFormElement).reset(); // Limpa o formulário
+      (e.target as HTMLFormElement).reset();
 
     } catch (error) {
       console.error('Erro no formulário de contato:', error);
       setStatus('error');
-      setMessage('Ocorreu um erro. Por favor, tente novamente mais tarde.');
+      setMessage(error instanceof Error ? error.message : 'Ocorreu um erro. Por favor, tente novamente mais tarde.');
     }
   };
 
