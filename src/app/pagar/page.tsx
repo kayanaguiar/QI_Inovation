@@ -15,6 +15,7 @@ export default function PagarPage() {
   const router = useRouter();
   const [hasResults, setHasResults] = useState(false);
   const [quizId, setQuizId] = useState<string>('');
+  const [sessionToken, setSessionToken] = useState<string>('');
   const [config, setConfig] = useState<Config | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
   const [formStep, setFormStep] = useState<'form' | 'payment'>('form');
@@ -44,6 +45,7 @@ export default function PagarPage() {
           localStorage.removeItem('quizResults');
           localStorage.removeItem('quizPixData');
           localStorage.removeItem('quizFormCompleted');
+          localStorage.removeItem('quizSession');
           router.push(`/resultado/${parsedResults.id}?compra=true`);
         }
       } catch (error) {
@@ -107,6 +109,7 @@ export default function PagarPage() {
           localStorage.removeItem('quizResults');
           localStorage.removeItem('quizPixData');
           localStorage.removeItem('quizFormCompleted');
+          localStorage.removeItem('quizSession');
           router.push(`/resultado/${parsedResults.id}?compra=true`);
           return;
         }
@@ -129,6 +132,7 @@ export default function PagarPage() {
       }
 
       setQuizId(parsedResults.id);
+      setSessionToken(parsedResults.sessionToken || '');
       setHasResults(true);
     };
 
@@ -161,7 +165,8 @@ export default function PagarPage() {
 
     // CORREÇÃO 1: 'let' trocado por 'const'
     const quizResults = JSON.parse(resultsJSON);
-    delete quizResults.price; 
+    delete quizResults.price;
+    // Inclui o sessionToken no payload
     const payload = { ...quizResults, userInfo: formData, price: config.price };
     
     try {
@@ -183,42 +188,17 @@ export default function PagarPage() {
     }
   };
 
-  const handlePaymentConfirmed = async () => {
+  const handlePaymentConfirmed = () => {
     const resultsJSON = localStorage.getItem('quizResults');
     if (resultsJSON) {
       const parsedResults = JSON.parse(resultsJSON);
-      parsedResults.paid = true;
-      localStorage.setItem('quizResults', JSON.stringify(parsedResults));
-
-      // Retry com backoff exponencial para garantir que o status seja atualizado
-      const maxRetries = 3;
-      let success = false;
-
-      for (let attempt = 0; attempt < maxRetries && !success; attempt++) {
-        try {
-          const response = await fetch('/api/update-status', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ quizId: parsedResults.id }),
-          });
-          if (response.ok) {
-            success = true;
-          } else {
-            throw new Error('Falha na resposta');
-          }
-        } catch (error) {
-          console.error(`Tentativa ${attempt + 1} falhou:`, error);
-          if (attempt < maxRetries - 1) {
-            // Espera 1s, 2s, 4s entre tentativas
-            await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 1000));
-          }
-        }
-      }
 
       // Limpar dados sensíveis do localStorage após pagamento
+      // O status é atualizado automaticamente pelo webhook do Mercado Pago
       localStorage.removeItem('quizResults');
       localStorage.removeItem('quizPixData');
       localStorage.removeItem('quizFormCompleted');
+      localStorage.removeItem('quizSession');
 
       router.push(`/resultado/${parsedResults.id}?compra=true`);
     } else {
@@ -232,6 +212,7 @@ export default function PagarPage() {
     localStorage.removeItem('quizFormCompleted');
     localStorage.removeItem('quizProgress');
     localStorage.removeItem('quizQuestions');
+    localStorage.removeItem('quizSession');
     router.push('/');
   };
   
@@ -366,6 +347,7 @@ export default function PagarPage() {
               onPaymentConfirmed={handlePaymentConfirmed}
               userInfo={formData}
               quizId={quizId}
+              sessionToken={sessionToken}
             />
           </>
         )}

@@ -20,12 +20,13 @@ interface Props {
     email: string;
   };
   quizId: string;
+  sessionToken?: string;
 }
 
 const PIX_DATA_KEY = 'quizPixData';
 const PIX_EXPIRATION_MS = 25 * 60 * 1000; // 25 minutos (PIX expira em 30)
 
-export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Props) {
+export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId, sessionToken }: Props) {
   const [pixData, setPixData] = useState<PixData | null>(null);
   const [status, setStatus] = useState<'loading' | 'generated' | 'paid' | 'error' | 'expired'>('loading');
   const [error, setError] = useState('');
@@ -70,7 +71,7 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Pr
         const response = await fetch('/api/generate-pix', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ amount, quizId, ...userInfoRef.current }),
+          body: JSON.stringify({ amount, quizId, sessionToken, ...userInfoRef.current }),
         });
         const data = await response.json();
         if (!response.ok) {
@@ -102,7 +103,7 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId }: Pr
     if (amount > 0 && quizId) {
       loadOrGeneratePix();
     }
-  }, [amount, quizId]);
+  }, [amount, quizId, sessionToken]);
 
   // Timer de contagem regressiva e verificação de expiração
   useEffect(() => {

@@ -1,12 +1,30 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import jwt from 'jsonwebtoken';
 import { LogIn, Power } from 'lucide-react';
 import Dashboard from './Dashboard';
+import { checkRateLimit } from '@/lib/rate-limiter';
 
 async function loginAction(formData: FormData) {
   'use server';
   const { logger } = await import('@/lib/logger');
+
+  // Obter IP do cliente para rate limiting
+  const headersList = await headers();
+  const forwarded = headersList.get('x-forwarded-for');
+  const realIP = headersList.get('x-real-ip');
+  const clientIP = forwarded?.split(',')[0].trim() || realIP || 'unknown';
+
+  // Rate limit: 5 tentativas por minuto (proteção contra força bruta)
+  const rateLimitResult = checkRateLimit(`admin-login:${clientIP}`, {
+    windowMs: 60 * 1000,
+    maxRequests: 5,
+  });
+
+  if (!rateLimitResult.allowed) {
+    await logger.warn('ADMIN_LOGIN_RATE_LIMITED', { ip: clientIP });
+    redirect('/admin?error=' + encodeURIComponent('Muitas tentativas. Aguarde 1 minuto.'));
+  }
 
   const password = formData.get('password');
 
@@ -22,10 +40,10 @@ async function loginAction(formData: FormData) {
       path: '/',
     });
 
-    await logger.info('ADMIN_LOGIN_SUCCESS', {});
+    await logger.info('ADMIN_LOGIN_SUCCESS', { ip: clientIP });
     redirect('/admin');
   } else {
-    await logger.warn('ADMIN_LOGIN_FAILED', { error: 'Senha incorreta' });
+    await logger.warn('ADMIN_LOGIN_FAILED', { ip: clientIP, error: 'Senha incorreta' });
     redirect('/admin?error=' + encodeURIComponent('Senha incorreta'));
   }
 }

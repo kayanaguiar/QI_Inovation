@@ -3,6 +3,7 @@ import { MercadoPagoConfig, Payment } from 'mercadopago';
 import { supabaseServer } from '@/lib/supabaseServerClient';
 import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 import { logger } from '@/lib/logger';
+import { validateQuizSessionToken } from '@/lib/quiz-session';
 
 // Força a Vercel a sempre rodar esta função dinamicamente, evitando cache
 export const dynamic = 'force-dynamic';
@@ -32,11 +33,40 @@ export async function POST(request: Request) {
     );
   }
 
-  const { amount, email, name, surname, quizId } = await request.json();
+  const { amount, email, name, surname, quizId, sessionToken } = await request.json();
 
   if (!amount || !email || !quizId) {
     await logger.error('GENERATE_PIX_ERROR', { error: 'Dados insuficientes' }, { email });
     return NextResponse.json({ error: 'Dados insuficientes' }, { status: 400 });
+  }
+
+  // Validação do token de sessão
+  if (!sessionToken) {
+    await logger.warn('GENERATE_PIX_NO_SESSION_TOKEN', { quizId, ip: clientIP });
+    return NextResponse.json({ error: 'Sessão inválida. Reinicie o quiz.' }, { status: 401 });
+  }
+
+  const sessionValidation = validateQuizSessionToken(sessionToken, quizId, clientIP);
+  if (!sessionValidation.valid) {
+    await logger.warn('GENERATE_PIX_INVALID_SESSION', { quizId, ip: clientIP, error: sessionValidation.error });
+    return NextResponse.json({ error: sessionValidation.error }, { status: 401 });
+  }
+
+  // Verificar se o quiz existe no banco e está pendente (previne geração de PIX sem quiz real)
+  const { data: quizData, error: quizError } = await supabaseServer
+    .from('results')
+    .select('status')
+    .eq('quiz_id', quizId)
+    .single();
+
+  if (quizError || !quizData) {
+    await logger.warn('GENERATE_PIX_QUIZ_NOT_FOUND', { quizId, ip: clientIP });
+    return NextResponse.json({ error: 'Quiz não encontrado. Complete o formulário primeiro.' }, { status: 404 });
+  }
+
+  if (quizData.status === 'PAGO') {
+    await logger.warn('GENERATE_PIX_ALREADY_PAID', { quizId, ip: clientIP });
+    return NextResponse.json({ error: 'Este quiz já foi pago.' }, { status: 400 });
   }
 
   // Loga o início da tentativa de geração do PIX

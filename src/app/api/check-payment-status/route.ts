@@ -1,10 +1,29 @@
 import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
 import { logger } from '@/lib/logger';
+import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 
 export const dynamic = 'force-dynamic';
 
+// Rate limit: 20 requisições por minuto por IP (polling frequente mas limitado)
+const RATE_LIMIT_OPTIONS = {
+  windowMs: 60 * 1000,
+  maxRequests: 20,
+};
+
 export async function POST(request: Request) {
+  // Verificar rate limit
+  const clientIP = getClientIP(request);
+  const rateLimitResult = checkRateLimit(`check-payment:${clientIP}`, RATE_LIMIT_OPTIONS);
+
+  if (!rateLimitResult.allowed) {
+    await logger.warn('CHECK_PAYMENT_RATE_LIMITED', { ip: clientIP });
+    return NextResponse.json(
+      { paid: false, error: 'Muitas requisições. Aguarde um momento.' },
+      { status: 429 }
+    );
+  }
+
   try {
     const { quizId } = await request.json();
 

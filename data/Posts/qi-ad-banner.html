@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: 'Poppins', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: #1a1a2e;
+      padding: 20px;
+    }
+    
+    .ad-container {
+      width: 1080px;
+      height: 1080px;
+      background: linear-gradient(135deg, #0f0f23 0%, #1a1a3e 50%, #0d1f3c 100%);
+      border-radius: 24px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px;
+    }
+    
+    .bg-glow {
+      position: absolute;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(0, 209, 178, 0.15) 0%, transparent 70%);
+      top: -100px;
+      right: -100px;
+      pointer-events: none;
+    }
+    
+    .bg-glow-2 {
+      position: absolute;
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(108, 92, 231, 0.12) 0%, transparent 70%);
+      bottom: -150px;
+      left: -100px;
+      pointer-events: none;
+    }
+    
+    .logo-container {
+      width: 140px;
+      height: 140px;
+      background: linear-gradient(135deg, #6C5CE7 0%, #00D1B2 100%);
+      border-radius: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 40px;
+      box-shadow: 0 20px 60px rgba(0, 209, 178, 0.3);
+      position: relative;
+      z-index: 2;
+    }
+    
+    .brain-icon {
+      width: 90px;
+      height: 90px;
+    }
+    
+    .brand-name {
+      font-size: 52px;
+      font-weight: 700;
+      color: white;
+      margin-bottom: 20px;
+      letter-spacing: -1px;
+      position: relative;
+      z-index: 2;
+    }
+    
+    .tagline {
+      font-size: 28px;
+      color: rgba(255, 255, 255, 0.7);
+      margin-bottom: 50px;
+      text-align: center;
+      position: relative;
+      z-index: 2;
+    }
+    
+    .highlight-box {
+      background: linear-gradient(135deg, rgba(108, 92, 231, 0.2) 0%, rgba(0, 209, 178, 0.2) 100%);
+      border: 2px solid rgba(0, 209, 178, 0.3);
+      border-radius: 20px;
+      padding: 40px 60px;
+      text-align: center;
+      margin-bottom: 50px;
+      position: relative;
+      z-index: 2;
+    }
+    
+    .highlight-text {
+      font-size: 72px;
+      font-weight: 800;
+      background: linear-gradient(135deg, #6C5CE7 0%, #00D1B2 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.1;
+    }
+    
+    .highlight-sub {
+      font-size: 24px;
+      color: rgba(255, 255, 255, 0.6);
+      margin-top: 10px;
+    }
+    
+    .cta-button {
+      background: linear-gradient(135deg, #6C5CE7 0%, #00D1B2 100%);
+      color: white;
+      font-size: 26px;
+      font-weight: 700;
+      padding: 24px 70px;
+      border-radius: 50px;
+      border: none;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      box-shadow: 0 15px 50px rgba(0, 209, 178, 0.4);
+      position: relative;
+      z-index: 2;
+      transition: transform 0.3s, box-shadow 0.3s;
+    }
+    
+    .cta-button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 20px 60px rgba(0, 209, 178, 0.5);
+    }
+    
+    .footer-text {
+      position: absolute;
+      bottom: 40px;
+      font-size: 18px;
+      color: rgba(255, 255, 255, 0.4);
+      z-index: 2;
+    }
+    
+    .disclaimer {
+      position: absolute;
+      bottom: 70px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.35);
+      text-align: center;
+      max-width: 80%;
+      line-height: 1.4;
+      z-index: 2;
+    }
+    
+    .particles {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    
+    .particle {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: rgba(0, 209, 178, 0.5);
+      border-radius: 50%;
+    }
+    
+    .particle:nth-child(1) { top: 15%; left: 10%; }
+    .particle:nth-child(2) { top: 25%; right: 15%; width: 8px; height: 8px; }
+    .particle:nth-child(3) { bottom: 30%; left: 8%; }
+    .particle:nth-child(4) { top: 40%; right: 8%; width: 4px; height: 4px; }
+    .particle:nth-child(5) { bottom: 20%; right: 20%; }
+  </style>
+</head>
+<body>
+  <div class="ad-container">
+    <div class="bg-glow"></div>
+    <div class="bg-glow-2"></div>
+    <div class="particles">
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+    </div>
+    
+    <div class="logo-container">
+      <svg class="brain-icon" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
+        <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" />
+        <path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" />
+        <path d="M17.599 6.5a3 3 0 0 0 .399-1.375" />
+        <path d="M6.003 5.125A3 3 0 0 0 6.401 6.5" />
+        <path d="M3.477 10.896a4 4 0 0 1 .585-.396" />
+        <path d="M19.938 10.5a4 4 0 0 1 .585.396" />
+        <path d="M6 18a4 4 0 0 1-1.967-.516" />
+        <path d="M19.967 17.484A4 4 0 0 1 18 18" />
+      </svg>
+    </div>
+    
+    <h1 class="brand-name">QI Inovation</h1>
+    <p class="tagline">Descubra o poder da sua mente</p>
+    
+    <div class="highlight-box">
+      <div class="highlight-text">DESCUBRA<br>SEU QI</div>
+      <p class="highlight-sub">Teste cognitivo com resultado recreativo</p>
+    </div>
+    
+    <button class="cta-button">Fazer Teste Agora</button>
+    
+    <p class="disclaimer">Este é um teste recreativo inspirado em avaliações cognitivas. Não substitui testes psicológicos padronizados. Para avaliação clínica, procure um profissional habilitado.</p>
+    
+    <p class="footer-text">qiinovation.com.br</p>
+  </div>
+</body>
+</html>

@@ -14,6 +14,7 @@ const BLOCK_TIME = 5 * 60; // 5 minutos por bloco
 const QUESTIONS_PER_BLOCK = 5;
 const QUIZ_STATE_KEY = 'quizProgress';
 const QUIZ_QUESTIONS_KEY = 'quizQuestions';
+const QUIZ_SESSION_KEY = 'quizSession';
 
 export default function QuizPage() {
   const router = useRouter();
@@ -27,31 +28,61 @@ export default function QuizPage() {
     startTime: new Date()
   });
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [quizId, setQuizId] = useState<string>('');
 
   // Carregar estado salvo ou criar novo quiz
   useEffect(() => {
-    const savedQuestions = localStorage.getItem(QUIZ_QUESTIONS_KEY);
-    const savedState = localStorage.getItem(QUIZ_STATE_KEY);
+    const initializeQuiz = async () => {
+      const savedQuestions = localStorage.getItem(QUIZ_QUESTIONS_KEY);
+      const savedState = localStorage.getItem(QUIZ_STATE_KEY);
+      const savedSession = localStorage.getItem(QUIZ_SESSION_KEY);
 
-    if (savedQuestions && savedState) {
-      // Restaurar quiz em andamento
-      const parsedQuestions = JSON.parse(savedQuestions);
-      const parsedState = JSON.parse(savedState);
-      setQuestions(parsedQuestions);
-      setQuizState({
-        ...parsedState,
-        startTime: new Date(parsedState.startTime)
-      });
-    } else {
-      // Iniciar novo quiz
-      const shuffledQuestions = getShuffledQuestions();
-      setQuestions(shuffledQuestions);
-      if (shuffledQuestions.length > 0) {
-        setQuizState(prev => ({ ...prev, currentCategory: shuffledQuestions[0].category }));
+      if (savedQuestions && savedState && savedSession) {
+        // Restaurar quiz em andamento
+        const parsedQuestions = JSON.parse(savedQuestions);
+        const parsedState = JSON.parse(savedState);
+        const parsedSession = JSON.parse(savedSession);
+        setQuestions(parsedQuestions);
+        setQuizId(parsedSession.quizId);
+        setQuizState({
+          ...parsedState,
+          startTime: new Date(parsedState.startTime)
+        });
+      } else {
+        // Iniciar novo quiz
+        const shuffledQuestions = getShuffledQuestions();
+        const newQuizId = crypto.randomUUID();
+
+        // Obter token de sessão do servidor
+        try {
+          const response = await fetch('/api/start-quiz', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ quizId: newQuizId }),
+          });
+          const data = await response.json();
+
+          if (response.ok && data.sessionToken) {
+            localStorage.setItem(QUIZ_SESSION_KEY, JSON.stringify({
+              quizId: newQuizId,
+              sessionToken: data.sessionToken,
+            }));
+          }
+        } catch (error) {
+          console.error('Erro ao iniciar sessão do quiz:', error);
+        }
+
+        setQuizId(newQuizId);
+        setQuestions(shuffledQuestions);
+        if (shuffledQuestions.length > 0) {
+          setQuizState(prev => ({ ...prev, currentCategory: shuffledQuestions[0].category }));
+        }
+        // Salvar questões no localStorage
+        localStorage.setItem(QUIZ_QUESTIONS_KEY, JSON.stringify(shuffledQuestions));
       }
-      // Salvar questões no localStorage
-      localStorage.setItem(QUIZ_QUESTIONS_KEY, JSON.stringify(shuffledQuestions));
-    }
+    };
+
+    initializeQuiz();
   }, []);
 
   // Salvar estado a cada mudança
@@ -67,7 +98,7 @@ export default function QuizPage() {
   const canSkip = currentQuestion && (quizState.skipsUsed[currentQuestion.category] || 0) < 1;
 
   const handleFinishQuiz = useCallback(() => {
-    if (questions.length === 0) return;
+    if (questions.length === 0 || !quizId) return;
     let correctAnswers = 0;
     let weightedScore = 0;
 
@@ -79,14 +110,17 @@ export default function QuizPage() {
         weightedScore += question.difficulty; // Soma a dificuldade da pergunta à pontuação
       }
     }
-    
+
     const qiScore = calculateQI(weightedScore);
     const percentile = getPercentile(correctAnswers);
     const categoryScores = getCategoryScores(quizState.answers, questions);
-    
-    // CORREÇÃO: 'let' trocado para 'const'
+
+    // Recupera o sessionToken salvo
+    const savedSession = localStorage.getItem(QUIZ_SESSION_KEY);
+    const sessionToken = savedSession ? JSON.parse(savedSession).sessionToken : null;
+
     const results = {
-      id: crypto.randomUUID(),
+      id: quizId, // Usa o ID gerado no início do quiz
       scoreRaw: weightedScore, // Agora salvamos a pontuação ponderada aqui
       correctAnswersCount: correctAnswers,
       qiEstimated: qiScore,
@@ -97,14 +131,15 @@ export default function QuizPage() {
       price: Number(process.env.NEXT_PUBLIC_APP_PRICE) || 2,
       questionIds: questions.map(q => q.id),
       answers: quizState.answers,
+      sessionToken, // Inclui o token de sessão
     };
-    
+
     localStorage.setItem('quizResults', JSON.stringify(results));
-    // Limpar progresso salvo ao finalizar
+    // Limpar progresso salvo ao finalizar (mas manter a sessão para o pagamento)
     localStorage.removeItem(QUIZ_STATE_KEY);
     localStorage.removeItem(QUIZ_QUESTIONS_KEY);
     router.push('/pagar');
-  }, [quizState.answers, questions, router]);
+  }, [quizState.answers, questions, router, quizId]);
 
   const handleNextQuestion = useCallback(() => {
     if (isLastQuestion) {
@@ -146,6 +181,7 @@ export default function QuizPage() {
     // Limpar progresso ao sair voluntariamente
     localStorage.removeItem(QUIZ_STATE_KEY);
     localStorage.removeItem(QUIZ_QUESTIONS_KEY);
+    localStorage.removeItem(QUIZ_SESSION_KEY);
     router.push('/');
   };
 

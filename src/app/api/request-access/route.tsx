@@ -4,10 +4,29 @@ import { Resend } from 'resend';
 import { AcessoResultadosEmail } from '@/emails/AcessoResultadosEmail';
 import { supabaseServer } from '@/lib/supabaseServerClient';
 import { logger } from '@/lib/logger';
+import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+// Rate limit: 5 requisições por minuto por IP (previne enumeração de emails)
+const RATE_LIMIT_OPTIONS = {
+  windowMs: 60 * 1000,
+  maxRequests: 5,
+};
+
 export async function POST(request: Request) {
+  // Verificar rate limit
+  const clientIP = getClientIP(request);
+  const rateLimitResult = checkRateLimit(`request-access:${clientIP}`, RATE_LIMIT_OPTIONS);
+
+  if (!rateLimitResult.allowed) {
+    await logger.warn('REQUEST_ACCESS_RATE_LIMITED', { ip: clientIP });
+    return NextResponse.json(
+      { success: false, error: 'Muitas requisições. Aguarde um momento.' },
+      { status: 429 }
+    );
+  }
+
   try {
     const { email, returnLink = false } = await request.json();
 

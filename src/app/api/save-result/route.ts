@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServerClient';
 import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 import { logger } from '@/lib/logger';
+import { validateQuizSessionToken } from '@/lib/quiz-session';
 
 // Atualizando a interface para incluir os novos campos
 interface Payload {
@@ -13,6 +14,7 @@ interface Payload {
   categoryScores: Record<string, number>;
   questionIds: string[]; // Novo campo
   answers: (number | null)[]; // Novo campo
+  sessionToken: string; // Token de sessão do quiz
 }
 
 // Validação de email
@@ -61,6 +63,18 @@ export async function POST(request: Request) {
     // Validação básica de campos obrigatórios
     if (!data.userInfo || !data.userInfo.email || !data.id) {
       return NextResponse.json({ success: false, error: 'Preencha todos os campos obrigatórios.' }, { status: 400 });
+    }
+
+    // Validação do token de sessão
+    if (!data.sessionToken) {
+      await logger.warn('SAVE_RESULT_NO_SESSION_TOKEN', { quizId: data.id, ip: clientIP });
+      return NextResponse.json({ success: false, error: 'Sessão inválida. Reinicie o quiz.' }, { status: 401 });
+    }
+
+    const sessionValidation = validateQuizSessionToken(data.sessionToken, data.id, clientIP);
+    if (!sessionValidation.valid) {
+      await logger.warn('SAVE_RESULT_INVALID_SESSION', { quizId: data.id, ip: clientIP, error: sessionValidation.error });
+      return NextResponse.json({ success: false, error: sessionValidation.error }, { status: 401 });
     }
 
     // Validação de email

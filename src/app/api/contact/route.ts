@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
+
+// Rate limit: 3 requisições por minuto por IP (previne spam)
+const RATE_LIMIT_OPTIONS = {
+  windowMs: 60 * 1000,
+  maxRequests: 3,
+};
 const toEmail = 'contato@qiinovation.com.br'; 
 const fromEmail = 'contato@qiinovation.com.br'; 
 
@@ -23,6 +30,17 @@ function escapeHtml(text: string): string {
 }
 
 export async function POST(request: Request) {
+  // Verificar rate limit
+  const clientIP = getClientIP(request);
+  const rateLimitResult = checkRateLimit(`contact:${clientIP}`, RATE_LIMIT_OPTIONS);
+
+  if (!rateLimitResult.allowed) {
+    return NextResponse.json(
+      { success: false, error: 'Muitas requisições. Aguarde um momento antes de enviar outra mensagem.' },
+      { status: 429 }
+    );
+  }
+
   try {
     const { name, email, message } = await request.json();
 
