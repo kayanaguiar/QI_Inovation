@@ -33,9 +33,16 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# dados reais de usuarios (nunca versionar - contem dados pessoais)
+/data/results.csv
+
+# claude code (config local)
+/.claude/
+
 # vercel
 .vercel
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+/.serena/
