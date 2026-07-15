@@ -173,7 +173,7 @@ Recebe notificações de pagamento confirmado:
 3. Atualiza status para "PAGO" no banco
 4. Envia email com link do resultado
 
-**URL:** `https://www.qiinovation.com.br/api/webhook/mercadopago`
+**URL:** `https://www.qiinovation.com.br/api/Showebhook/mercadopago`
 
 ---
 
