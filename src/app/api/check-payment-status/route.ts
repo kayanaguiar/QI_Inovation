@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabaseServerClient';
+import { db } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 
@@ -31,13 +31,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ paid: false });
     }
 
-    const { data, error } = await supabaseServer
-      .from('results')
-      .select('status')
-      .eq('quiz_id', quizId)
-      .single();
+    const [data] = await db()`SELECT status FROM results WHERE quiz_id = ${String(quizId)}`;
 
-    if (error || !data) {
+    if (!data) {
       return NextResponse.json({ paid: false });
     }
 

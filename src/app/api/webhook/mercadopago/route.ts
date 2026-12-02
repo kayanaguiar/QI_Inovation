@@ -1,19 +1,9 @@
 import { NextResponse } from 'next/server';
-import { MercadoPagoConfig, Payment } from 'mercadopago';
-import { supabaseServer } from '@/lib/supabaseServerClient';
-import { Resend } from 'resend';
-import { ResultadoEmail } from '@/emails/ResultadoEmail';
 import crypto from 'crypto';
 import { logger } from '@/lib/logger';
-import { CATEGORIES } from '@/lib/types';
+import { confirmApprovedPayment, getMercadoPagoPayment } from '@/lib/payments';
 
 export const dynamic = 'force-dynamic';
-
-const client = new MercadoPagoConfig({
-  accessToken: process.env.MERCADO_PAGO_ACCESS_TOKEN!
-});
-const payment = new Payment(client);
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 function validateWebhookSignature(
   xSignature: string | null,
@@ -101,8 +91,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ received: true });
     }
 
-    // Buscar detalhes do pagamento no Mercado Pago
-    const paymentDetails = await payment.get({ id: paymentId });
+    // Buscar detalhes do pagamento no Mercado Pago (não confiar no corpo do webhook)
+    const paymentDetails = await getMercadoPagoPayment().get({ id: paymentId });
 
     await logger.info('WEBHOOK_PAYMENT_DETAILS', {
       paymentId,
@@ -110,120 +100,14 @@ export async function POST(request: Request) {
       statusDetail: paymentDetails.status_detail
     });
 
-    // Verificar se o pagamento foi aprovado
     if (paymentDetails.status !== 'approved') {
       return NextResponse.json({ received: true });
     }
 
-    // Buscar o resultado pelo payment_id
-    const { data: resultData, error: fetchError } = await supabaseServer
-      .from('results')
-      .select('*')
-      .eq('payment_id', String(paymentId))
-      .single();
+    // Confere valor, marca como PAGO e envia o e-mail (idempotente)
+    const result = await confirmApprovedPayment(paymentDetails, 'webhook');
 
-    if (fetchError || !resultData) {
-      // Log extra para debug: buscar todos os registros recentes para ver qual payment_id está salvo
-      const { data: recentResults } = await supabaseServer
-        .from('results')
-        .select('quiz_id, payment_id, status, created_at')
-        .order('created_at', { ascending: false })
-        .limit(5);
-
-      await logger.error('WEBHOOK_ERROR', {
-        error: 'Resultado não encontrado para o payment_id',
-        paymentId,
-        fetchError,
-        recentPaymentIds: recentResults?.map(r => ({
-          quizId: r.quiz_id,
-          paymentId: r.payment_id,
-          status: r.status
-        }))
-      });
-      return NextResponse.json({ received: true });
-    }
-
-    // Verificar se já foi pago (evitar processamento duplicado)
-    if (resultData.status === 'PAGO') {
-      await logger.info('WEBHOOK_ALREADY_PAID', { paymentId, quizId: resultData.quiz_id });
-      return NextResponse.json({ received: true });
-    }
-
-    // Atualizar status para PAGO
-    const { error: updateError } = await supabaseServer
-      .from('results')
-      .update({ status: 'PAGO' })
-      .eq('quiz_id', resultData.quiz_id);
-
-    if (updateError) {
-      await logger.error('WEBHOOK_UPDATE_ERROR', {
-        error: 'Falha ao atualizar status',
-        paymentId,
-        quizId: resultData.quiz_id,
-        updateError
-      });
-      return NextResponse.json({ error: 'Falha ao atualizar status' }, { status: 500 });
-    }
-
-    // Enviar email de confirmação
-    const userEmail = resultData.user_info?.email;
-    const userName = resultData.user_info?.name;
-    const resultUrl = `https://qiinovation.com.br/resultado/${resultData.quiz_id}`;
-
-    // Calcular área de destaque
-    let highlightArea: string | undefined;
-    try {
-      let categoryScores = resultData.category_scores || {};
-      if (typeof categoryScores === 'string') {
-        categoryScores = JSON.parse(categoryScores);
-      }
-      let bestCategory = '';
-      let bestScore = -1;
-      Object.entries(categoryScores).forEach(([key, value]) => {
-        const score = Number(value);
-        if (score > bestScore) {
-          bestScore = score;
-          bestCategory = key;
-        }
-      });
-      if (bestCategory && CATEGORIES[bestCategory as keyof typeof CATEGORIES]) {
-        highlightArea = CATEGORIES[bestCategory as keyof typeof CATEGORIES];
-      }
-    } catch {
-      // Se falhar, envia sem área de destaque
-    }
-
-    if (userEmail && userName) {
-      try {
-        await resend.emails.send({
-          from: 'QI Inovation <resultados@qiinovation.com.br>',
-          to: [userEmail],
-          subject: `🧠 ${userName}, seu Resultado do Teste de QI Está Pronto!`,
-          react: ResultadoEmail({
-            userName: userName,
-            qiScore: resultData.qi_estimated,
-            resultUrl: resultUrl,
-            highlightArea: highlightArea,
-          }),
-        });
-        await logger.info('WEBHOOK_EMAIL_SENT', { paymentId, quizId: resultData.quiz_id }, { email: userEmail });
-      } catch (emailError) {
-        await logger.error('WEBHOOK_EMAIL_ERROR', {
-          error: 'Falha ao enviar email',
-          paymentId,
-          quizId: resultData.quiz_id,
-          emailError
-        }, { email: userEmail });
-      }
-    }
-
-    await logger.info('WEBHOOK_SUCCESS', {
-      paymentId,
-      quizId: resultData.quiz_id,
-      status: 'PAGO'
-    });
-
-    return NextResponse.json({ received: true, processed: true });
+    return NextResponse.json({ received: true, outcome: result.outcome });
 
   } catch (error) {
     console.error('Erro no webhook do Mercado Pago:', error);

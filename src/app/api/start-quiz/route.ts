@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     }
 
     // Gera o token de sessão
-    const sessionToken = generateQuizSessionToken(quizId, clientIP);
+    const sessionToken = generateQuizSessionToken(quizId);
 
     await logger.info('QUIZ_SESSION_STARTED', { quizId, ip: clientIP });
 

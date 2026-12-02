@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
-import { Resend } from 'resend';
+import { sendEmail } from '@/lib/email';
 import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 // Rate limit: 3 requisições por minuto por IP (previne spam)
 const RATE_LIMIT_OPTIONS = {
@@ -61,7 +60,7 @@ export async function POST(request: Request) {
     }
     
     // Envia o e-mail para você
-    await resend.emails.send({
+    await sendEmail({
       from: `Formulário QI Inovation <${fromEmail}>`,
       to: [toEmail],
       subject: `Formulário de Contato de ${name}`,

@@ -13,10 +13,10 @@ Plataforma de teste de QI online com pagamento via PIX (Mercado Pago).
 | Next.js 15 | Framework (App Router) |
 | TypeScript | Linguagem |
 | Tailwind CSS | Estilização |
-| Supabase | Banco de dados (PostgreSQL) |
+| PostgreSQL 17 | Banco de dados (driver `postgres`) |
 | Mercado Pago | Pagamento PIX |
 | Resend | Envio de emails |
-| Vercel | Deploy |
+| Coolify (Docker Compose) | Deploy |
 
 ---
 
@@ -61,8 +61,9 @@ src/
     ├── quiz-data.ts                # Questões e cálculo de QI
     ├── types.ts                    # Tipos TypeScript
     ├── rate-limiter.ts             # Rate limiting
-    ├── supabaseClient.ts           # Cliente Supabase (público)
-    └── supabaseServerClient.ts     # Cliente Supabase (servidor)
+    ├── db.ts                       # Conexão com o PostgreSQL (servidor)
+    ├── email.ts                    # Cliente do Resend
+    └── logger.ts                   # Logs de eventos (tabela logs)
 ```
 
 ---
@@ -117,33 +118,24 @@ qiScore = 55 + 90 × (weightedScore / MAX_WEIGHTED_SCORE)^1.5
 
 ## Variáveis de Ambiente
 
-Crie um arquivo `.env.local` na raiz:
+Copie `.env.example` para `.env.local` e preencha:
 
-```env
-# Supabase
-NEXT_PUBLIC_SUPABASE_URL=https://xxx.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
-SUPABASE_SERVICE_ROLE_KEY=eyJ...
-
-# Mercado Pago
-MERCADO_PAGO_ACCESS_TOKEN=APP_USR-xxx
-MERCADO_PAGO_WEBHOOK_SECRET=xxx
-
-# Resend (Email)
-RESEND_API_KEY=re_xxx
-
-# Admin
-ADMIN_PASSWORD=sua_senha_segura
-JWT_SECRET=sua_chave_secreta
-
-# App
-NEXT_PUBLIC_APP_URL=https://www.qiinovation.com.br
-NEXT_PUBLIC_APP_PRICE=2
-```
+| Variável | Para quê |
+|---|---|
+| `DATABASE_URL` | conexão com o Postgres (em produção o compose monta sozinho) |
+| `MERCADO_PAGO_ACCESS_TOKEN` | API do Mercado Pago |
+| `MERCADO_PAGO_WEBHOOK_SECRET` | valida a assinatura do webhook |
+| `RESEND_API_KEY` | envio de e-mails |
+| `ADMIN_PASSWORD` | senha do `/admin` |
+| `JWT_SECRET` | assina sessões do admin, do quiz e links de acesso. Gere com `openssl rand -base64 48` |
+| `NEXT_PUBLIC_BASE_URL` | URL pública do site (links de e-mail e compartilhamento). **Gravada no build** |
+| `NEXT_PUBLIC_APP_PRICE` | preço padrão exibido se a config não carregar. **Gravada no build** |
 
 ---
 
-## Banco de Dados (Supabase)
+## Banco de Dados (PostgreSQL)
+
+O schema fica em [`sql/schema.sql`](sql/schema.sql) e é aplicado a cada inicialização do container (`scripts/migrate.mjs`, idempotente). Tabelas: `results`, `config` (linha única, id = 1) e `logs`.
 
 ### Tabela: results
 
@@ -173,7 +165,7 @@ Recebe notificações de pagamento confirmado:
 3. Atualiza status para "PAGO" no banco
 4. Envia email com link do resultado
 
-**URL:** `https://www.qiinovation.com.br/api/Showebhook/mercadopago`
+**URL:** `https://www.qiinovation.com.br/api/webhook/mercadopago`
 
 ---
 
@@ -181,7 +173,7 @@ Recebe notificações de pagamento confirmado:
 
 | Proteção | Status |
 |----------|--------|
-| SQL Injection | Protegido (Supabase SDK) |
+| SQL Injection | Protegido (queries parametrizadas do driver `postgres`) |
 | XSS | Protegido (React JSX auto-escape) |
 | CSRF | JWT HttpOnly cookies (admin) |
 | Rate Limiting | Implementado nas APIs críticas |
@@ -239,11 +231,37 @@ background: linear-gradient(to right, #6C5CE7, #00D1B2);
 
 ---
 
-## Deploy (Vercel)
+## Desenvolvimento local
 
-1. Conecte o repositório GitHub ao Vercel
-2. Configure as variáveis de ambiente
-3. Deploy automático a cada push na branch main
+```bash
+docker run -d --name qi_db_dev -e POSTGRES_USER=qi -e POSTGRES_PASSWORD=qi -e POSTGRES_DB=qi_inovation -p 5434:5432 postgres:17-alpine
+cp .env.example .env.local   # e preencha as chaves
+DATABASE_URL=postgres://qi:qi@localhost:5434/qi_inovation node scripts/migrate.mjs
+npm run dev
+```
+
+---
+
+## Deploy (Coolify)
+
+Build pack **Docker Compose**, usando o `docker-compose.yml` da raiz. Ele sobe o `app` (Next.js standalone, porta 3000) e o `db` (Postgres 17, volume `qi_db`).
+
+Variáveis no painel do Coolify:
+
+| Variável | Observação |
+|---|---|
+| `POSTGRES_PASSWORD` | senha do banco. Não cadastre `DATABASE_URL`, o compose monta |
+| `JWT_SECRET`, `ADMIN_PASSWORD` | ver tabela acima |
+| `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET` | |
+| `RESEND_API_KEY` | |
+| `NEXT_PUBLIC_BASE_URL` | `https://www.qiinovation.com.br`. Marque como **Build Variable** |
+| `NEXT_PUBLIC_APP_PRICE` | opcional (padrão 2). Marque como **Build Variable** |
+
+- Domínio do serviço `app`: `https://www.qiinovation.com.br:3000` (a porta é a do container; o Traefik serve em 443).
+- O container aplica o schema ao iniciar e tem healthcheck em `/api/saude` (testa o banco).
+- **Rode uma réplica só.** O rate limit fica em memória; duas réplicas dividiriam os contadores.
+- **Não publique a porta 3000** direto na internet. O IP do cliente vem dos headers `X-Forwarded-For`/`X-Real-IP` do Traefik; sem o proxy na frente, alguém forja o IP e fura o rate limit.
+- Webhook no Mercado Pago: `https://www.qiinovation.com.br/api/webhook/mercadopago`.
 
 ---
 

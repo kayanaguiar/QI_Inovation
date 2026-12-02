@@ -1,0 +1,11 @@
+.git
+.env*
+!.env.example
+.claude
+.serena
+.vercel
+node_modules
+.next
+data
+*.tsbuildinfo
+README.md

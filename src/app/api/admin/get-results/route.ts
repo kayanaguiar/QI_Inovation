@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabaseServerClient';
-import jwt from 'jsonwebtoken';
+import { db } from '@/lib/db';
+import { isValidAdminToken, ADMIN_COOKIE } from '@/lib/auth';
 import { CATEGORIES } from '@/lib/types';
 import { logger } from '@/lib/logger';
 
@@ -9,29 +9,15 @@ export async function GET() {
   // 1. Verificação de segurança (sem alterações)
   try {
     const cookieStore = await cookies();
-    const token = cookieStore.get('admin_session');
-    if (!token) throw new Error('Não autorizado');
-    jwt.verify(token.value, process.env.JWT_SECRET!);
+    if (!isValidAdminToken(cookieStore.get(ADMIN_COOKIE)?.value)) throw new Error('Não autorizado');
   } catch {
     await logger.warn('ADMIN_GET_RESULTS_UNAUTHORIZED', { error: 'Sessão inválida ou expirada' });
     return NextResponse.json({ success: false, error: 'Sessão inválida ou expirada' }, { status: 401 });
   }
 
-  // 2. Busca os dados no Supabase
+  // 2. Busca os dados no banco
   try {
-    // A consulta foi simplificada para ser mais confiável
-    const { data: results, error } = await supabaseServer
-      .from('results')
-      .select('*') // Pega todas as colunas como elas são
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      throw error;
-    }
-
-    if (!results) {
-        return NextResponse.json({ success: true, data: [] });
-    }
+    const results = await db()`SELECT * FROM results ORDER BY created_at DESC`;
 
     // --- A CORREÇÃO ESTÁ AQUI ---
     // 3. Formata os dados de forma segura, garantindo a extração das categorias

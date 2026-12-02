@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import jwt from 'jsonwebtoken';
+import { isValidAdminToken, ADMIN_COOKIE } from '@/lib/auth';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import DashboardTable from './DashboardTable'; // Usaremos um componente de cliente para a tabela
@@ -7,17 +7,7 @@ import DashboardTable from './DashboardTable'; // Usaremos um componente de clie
 // A página principal continua como um Componente de Servidor para proteger a rota
 export default async function DadosCompletosPage() {
   const cookieStore = await cookies();
-  const token = cookieStore.get('admin_session');
-  let isLoggedIn = false;
-
-  if (token) {
-    try {
-      jwt.verify(token.value, process.env.JWT_SECRET!);
-      isLoggedIn = true;
-    } catch {
-      isLoggedIn = false;
-    }
-  }
+  const isLoggedIn = isValidAdminToken(cookieStore.get(ADMIN_COOKIE)?.value);
 
   if (!isLoggedIn) {
     return (

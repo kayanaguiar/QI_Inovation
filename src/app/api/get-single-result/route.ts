@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabaseServerClient';
+import { db } from '@/lib/db';
 import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 import { logger } from '@/lib/logger';
 
@@ -40,14 +40,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'ID do Quiz não fornecido' }, { status: 400 });
     }
 
-    const { data: resultData, error } = await supabaseServer
-      .from('results')
-      .select('*')
-      .eq('quiz_id', quizId)
-      .single();
+    const [resultData] = await db()`SELECT * FROM results WHERE quiz_id = ${String(quizId)}`;
 
-    if (error) {
-      console.error('Erro do Supabase:', error);
+    if (!resultData) {
       await logger.warn('GET_SINGLE_RESULT_NOT_FOUND', { quizId });
       return NextResponse.json({ success: false, error: 'Resultado não encontrado.' }, { status: 404 });
     }
@@ -76,8 +71,9 @@ export async function POST(request: Request) {
       qiEstimated: resultData.qi_estimated,
       categoryScores: categoryScoresObject, // Usa o objeto corrigido
       finishedAt: resultData.created_at,
-      userInfo: resultData.user_info,
-      price: resultData.price,
+      // O link do resultado é público (compartilhável): só o primeiro nome sai daqui,
+      // nunca e-mail, telefone ou sobrenome
+      userInfo: { name: resultData.user_info?.name ?? '' },
       questionIds: resultData.question_ids,
       answers: resultData.answers,
     };
