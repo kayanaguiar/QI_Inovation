@@ -1,26 +1,20 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabaseServerClient';
-import { Resend } from 'resend';
-import { ResultadoEmail } from '@/emails/ResultadoEmail';
+import { db } from '@/lib/db';
+import { sendResultEmail } from '@/lib/payments';
 import { logger } from '@/lib/logger';
-import jwt from 'jsonwebtoken';
-import { CATEGORIES } from '@/lib/types';
+import { isValidAdminToken, ADMIN_COOKIE } from '@/lib/auth';
 
 interface Payload {
   quizId: string;
 }
 
-// Inicializa o Resend com a chave de API do seu .env
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function POST(request: Request) {
   // 1. Verificação de autenticação do admin
   try {
     const cookieStore = await cookies();
-    const token = cookieStore.get('admin_session');
-    if (!token) throw new Error('Não autorizado');
-    jwt.verify(token.value, process.env.JWT_SECRET!);
+    if (!isValidAdminToken(cookieStore.get(ADMIN_COOKIE)?.value)) throw new Error('Não autorizado');
   } catch {
     await logger.warn('UPDATE_STATUS_UNAUTHORIZED', { error: 'Tentativa de acesso não autorizado' });
     return NextResponse.json({ success: false, error: 'Acesso não autorizado' }, { status: 401 });
@@ -36,63 +30,28 @@ export async function POST(request: Request) {
     }
 
     // 1. Atualiza o status para 'PAGO' no banco de dados
-    const { data: updatedData, error: updateError } = await supabaseServer
-      .from('results')
-      .update({ status: 'PAGO' })
-      .eq('quiz_id', quizId)
-      .select() // .select() faz com que o Supabase retorne os dados da linha atualizada
-      .single();
-
-    if (updateError) {
-      console.error('Erro ao atualizar status no Supabase:', updateError);
-      throw new Error('Falha ao atualizar o status do pagamento.');
-    }
+    const [updatedData] = await db()`
+      UPDATE results SET status = 'PAGO'
+      WHERE quiz_id = ${String(quizId)}
+      RETURNING *
+    `;
 
     if (!updatedData) {
-      throw new Error('Não foi possível encontrar os dados atualizados após o update.');
+      throw new Error('Resultado não encontrado para este quiz.');
     }
 
-    // 2. Com os dados atualizados em mãos, preparamos e enviamos o e-mail
-    const resultData = updatedData;
-    const userEmail = resultData.user_info.email;
-    const userName = resultData.user_info.name;
-    const resultUrl = `https://qiinovation.com.br/resultado/${resultData.quiz_id}`;
-
-    // Calcular área de destaque
-    let highlightArea: string | undefined;
+    // 2. Envia o e-mail com o link do resultado
+    const userEmail = updatedData.user_info?.email;
     try {
-      let categoryScores = resultData.category_scores || {};
-      if (typeof categoryScores === 'string') {
-        categoryScores = JSON.parse(categoryScores);
-      }
-      let bestCategory = '';
-      let bestScore = -1;
-      Object.entries(categoryScores).forEach(([key, value]) => {
-        const score = Number(value);
-        if (score > bestScore) {
-          bestScore = score;
-          bestCategory = key;
-        }
-      });
-      if (bestCategory && CATEGORIES[bestCategory as keyof typeof CATEGORIES]) {
-        highlightArea = CATEGORIES[bestCategory as keyof typeof CATEGORIES];
-      }
-    } catch {
-      // Se falhar, envia sem área de destaque
+      await sendResultEmail(updatedData);
+    } catch (emailError) {
+      const emailErrorDetails = emailError instanceof Error ? emailError.message : String(emailError);
+      await logger.error('UPDATE_STATUS_EMAIL_ERROR', { quizId, error: emailErrorDetails }, { email: userEmail });
+      return NextResponse.json(
+        { success: false, error: `Status atualizado para PAGO, mas o e-mail falhou: ${emailErrorDetails}` },
+        { status: 502 }
+      );
     }
-
-    // Envia o e-mail
-    await resend.emails.send({
-      from: 'QI Inovation <resultados@qiinovation.com.br>',
-      to: [userEmail],
-      subject: `🧠 ${userName}, seu Resultado do Teste de QI Está Pronto!`,
-      react: <ResultadoEmail
-                userName={userName}
-                qiScore={resultData.qi_estimated}
-                resultUrl={resultUrl}
-                highlightArea={highlightArea}
-             />,
-    });
 
     await logger.info('UPDATE_STATUS_SUCCESS', {
       quizId,

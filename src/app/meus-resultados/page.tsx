@@ -27,8 +27,6 @@ export default function MeusResultadosPage() {
         throw new Error(result.error || 'Falha ao solicitar o acesso.');
       }
 
-      // Para fins de teste, exibimos o link no console do navegador
-      console.log("Link Mágico (para testes):", result.magicLink);
       
       setStatus('success');
       setMessage(`Se houver resultados associados a ${email}, um link de acesso será enviado para sua caixa de entrada.`);

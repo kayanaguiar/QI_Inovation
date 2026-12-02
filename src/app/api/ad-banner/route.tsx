@@ -1,6 +1,5 @@
-import { ImageResponse } from '@vercel/og';
+import { ImageResponse } from 'next/og';
 
-export const runtime = 'edge';
 
 const poppinsBold = fetch(
   'https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-Bold.ttf'

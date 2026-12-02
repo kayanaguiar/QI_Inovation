@@ -20,7 +20,7 @@ interface FullQuizResults {
   finishedAt: string;
   questionIds: string[];
   answers: (number | null)[];
-  userInfo: { name: string; email: string; };
+  userInfo: { name: string };
 }
 
 // Declaração global do fbq para TypeScript
@@ -160,7 +160,7 @@ export default function ResultadoClient() {
     const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
     const shareUrl = `${baseUrl}/resultado/${quizId}`;
     const shareTitle = `Meu QI é ${results.qiEstimated}!`;
-    const shareText = `Fiz o teste no QI Inovation e estou no top ${results.percentile}% da população! Faça o seu também:`;
+    const shareText = `Fiz o teste no QI Inovation e me saí melhor que ${results.percentile}% das pessoas! Faça o seu também:`;
     const imageUrl = `${baseUrl}/api/og-image?qi=${results.qiEstimated}&percentile=${results.percentile}&name=${encodeURIComponent(results.userInfo.name)}`;
     return { url: shareUrl, title: shareTitle, text: shareText, imageUrl };
   };
@@ -233,29 +233,10 @@ export default function ResultadoClient() {
   };
 
   const handleRetake = () => router.push('/quiz');
-  const handleGoToMyResults = async () => {
-    if (!results?.userInfo.email) return;
-
+  // O link de "meus resultados" é enviado por e-mail (a página pública não conhece o e-mail)
+  const handleGoToMyResults = () => {
     setIsNavigating(true);
-    try {
-      const response = await fetch('/api/request-access', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: results.userInfo.email, returnLink: true  }),
-      });
-      const data = await response.json();
-
-      if (response.ok && data.success && data.magicLink) {
-        router.push(data.magicLink);
-      } else {
-        throw new Error('Falha ao gerar link de acesso.');
-      }
-    } catch (error) {
-      console.error(error);
-      router.push('/meus-resultados');
-    } finally {
-      setIsNavigating(false);
-    }
+    router.push('/meus-resultados');
   };
 
   if (status === 'loading') {

@@ -1,4 +1,4 @@
-import { supabaseServer } from './supabaseServerClient';
+import { db } from './db';
 
 /**
  * Níveis de log suportados pelo sistema
@@ -29,7 +29,7 @@ interface LogEntry {
 }
 
 /**
- * Logger centralizado para salvar eventos no Supabase
+ * Logger centralizado para salvar eventos no PostgreSQL (tabela logs)
  *
  * Uso:
  *   await logger.info('EVENT_NAME', { dados }, { email: 'user@email.com' });
@@ -61,7 +61,12 @@ class Logger {
         entry.user_agent = options.userAgent;
       }
 
-      await supabaseServer.from('logs').insert(entry);
+      const sql = db();
+      await sql`
+        INSERT INTO logs (event_name, level, payload, related_email, ip_address, user_agent)
+        VALUES (${entry.event_name}, ${entry.level}, ${sql.json(JSON.parse(JSON.stringify(entry.payload ?? {})))},
+                ${entry.related_email ?? null}, ${entry.ip_address ?? null}, ${entry.user_agent ?? null})
+      `;
     } catch (error) {
       // Nunca deixar o logging quebrar a aplicação
       console.error(`[LOGGER] Falha ao salvar log (${level}):`, error);

@@ -28,6 +28,8 @@ export default function QuizPage() {
     startTime: new Date()
   });
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  // Erro ao abrir a sessão no servidor: sem sessão o resultado não pode ser salvo
+  const [startError, setStartError] = useState('');
   const [quizId, setQuizId] = useState<string>('');
 
   // Carregar estado salvo ou criar novo quiz
@@ -60,16 +62,21 @@ export default function QuizPage() {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ quizId: newQuizId }),
           });
-          const data = await response.json();
+          const data = await response.json().catch(() => ({}));
 
-          if (response.ok && data.sessionToken) {
-            localStorage.setItem(QUIZ_SESSION_KEY, JSON.stringify({
-              quizId: newQuizId,
-              sessionToken: data.sessionToken,
-            }));
+          if (!response.ok || !data.sessionToken) {
+            throw new Error(data.error || 'Não foi possível iniciar o teste.');
           }
+
+          localStorage.setItem(QUIZ_SESSION_KEY, JSON.stringify({
+            quizId: newQuizId,
+            sessionToken: data.sessionToken,
+          }));
         } catch (error) {
+          // Não começa o teste sem sessão: o erro apareceria só no fim, depois das 35 questões
           console.error('Erro ao iniciar sessão do quiz:', error);
+          setStartError(error instanceof Error ? error.message : 'Não foi possível iniciar o teste.');
+          return;
         }
 
         setQuizId(newQuizId);
@@ -218,6 +225,29 @@ export default function QuizPage() {
     return () => window.removeEventListener('keydown', handleKeyPress);
   }, [currentQuestion, quizState.answers, quizState.currentQuestion, handleNextQuestion]);
   
+  if (startError) {
+    return (
+      <div className="min-h-screen bg-[#0F1222] flex items-center justify-center p-4">
+        <div className="max-w-sm text-center bg-white/5 border border-white/10 rounded-3xl p-8">
+          <AlertTriangle className="w-12 h-12 text-yellow-400 mx-auto mb-4" />
+          <h2 className="text-xl font-bold text-white mb-2">Não conseguimos iniciar o teste</h2>
+          <p className="text-[#AAB2C8] mb-6">{startError} Verifique sua conexão e tente novamente.</p>
+          <div className="flex flex-col gap-3">
+            <button
+              onClick={() => window.location.reload()}
+              className="w-full px-6 py-3 rounded-2xl font-semibold text-white bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2]"
+            >
+              Tentar novamente
+            </button>
+            <button onClick={() => router.push('/')} className="text-[#AAB2C8] text-sm hover:text-white">
+              Voltar ao início
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (questions.length === 0 || !currentQuestion) {
     return (
       <div className="min-h-screen bg-[#0F1222] flex items-center justify-center">

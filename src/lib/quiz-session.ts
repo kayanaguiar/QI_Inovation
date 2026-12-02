@@ -1,45 +1,33 @@
 import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET;
-
-if (!JWT_SECRET) {
-  throw new Error('JWT_SECRET não configurado nas variáveis de ambiente.');
-}
+import { signToken, verifyToken, TOKEN_AUDIENCE } from './auth';
 
 interface QuizSessionPayload {
   quizId: string;
   startedAt: number;
-  ip: string;
 }
 
-// Gera um token de sessão para o quiz (válido por 2 horas)
-export function generateQuizSessionToken(quizId: string, ip: string): string {
+// Gera um token de sessão para o quiz (válido por 2 horas).
+// Não é preso ao IP: no celular a pessoa troca de Wi-Fi para 4G no meio do teste.
+export function generateQuizSessionToken(quizId: string): string {
   const payload: QuizSessionPayload = {
     quizId,
     startedAt: Date.now(),
-    ip,
   };
 
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '2h' });
+  return signToken(payload, TOKEN_AUDIENCE.quizSession, '2h');
 }
 
 // Valida o token de sessão do quiz
 export function validateQuizSessionToken(
   token: string,
-  expectedQuizId: string,
-  clientIP: string
+  expectedQuizId: string
 ): { valid: boolean; error?: string } {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as QuizSessionPayload;
+    const decoded = verifyToken<QuizSessionPayload>(token, TOKEN_AUDIENCE.quizSession);
 
     // Verifica se o quizId corresponde
     if (decoded.quizId !== expectedQuizId) {
       return { valid: false, error: 'Token inválido para este quiz.' };
-    }
-
-    // Verifica se o IP corresponde (proteção contra roubo de token)
-    if (decoded.ip !== clientIP) {
-      return { valid: false, error: 'Sessão inválida. Reinicie o quiz.' };
     }
 
     return { valid: true };
@@ -48,7 +36,7 @@ export function validateQuizSessionToken(
       return { valid: false, error: 'Sessão expirada. Reinicie o quiz.' };
     }
     if (error instanceof jwt.JsonWebTokenError) {
-      return { valid: false, error: 'Token inválido.' };
+      return { valid: false, error: 'Sessão inválida. Reinicie o quiz.' };
     }
     return { valid: false, error: 'Erro ao validar sessão.' };
   }

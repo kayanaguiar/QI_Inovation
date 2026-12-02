@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabaseServerClient';
+import { db } from '@/lib/db';
 import jwt from 'jsonwebtoken';
+import { verifyToken, TOKEN_AUDIENCE } from '@/lib/auth';
 import { logger } from '@/lib/logger';
 
 interface Payload {
@@ -20,30 +21,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Token não fornecido' }, { status: 400 });
     }
 
-    const jwtSecret = process.env.JWT_SECRET;
-    if (!jwtSecret) {
-      throw new Error('A chave secreta JWT não está configurada.');
-    }
-
     // 1. Valida o token para descobrir o e-mail do usuário
-    const decoded = jwt.verify(token, jwtSecret) as TokenPayload;
+    const decoded = verifyToken<TokenPayload>(token, TOKEN_AUDIENCE.resultsAccess);
     const userEmail = decoded.email;
-
-    // 2. Busca no Supabase todos os resultados pagos para aquele e-mail
-    const { data: results, error } = await supabaseServer
-      .from('results')
-      // Seleciona apenas as colunas necessárias para a lista
-      .select('quiz_id, created_at, qi_estimated')
-      // Filtra pelo e-mail (usando a sintaxe '->>' para acessar um campo dentro de um JSON)
-      .eq('user_info->>email', userEmail)
-      // Garante que estamos pegando apenas os resultados já pagos
-      .eq('status', 'PAGO')
-      // Ordena pelos mais recentes primeiro
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      throw error;
+    if (typeof userEmail !== 'string' || !userEmail) {
+      throw new jwt.JsonWebTokenError('Token sem e-mail');
     }
+
+    // 2. Busca todos os resultados pagos para aquele e-mail, mais recentes primeiro
+    const results = await db()`
+      SELECT quiz_id, created_at, qi_estimated
+      FROM results
+      WHERE user_info ->> 'email' = ${userEmail} AND status = 'PAGO'
+      ORDER BY created_at DESC
+    `;
 
     // 3. Renomeia as colunas para o formato que o frontend espera (ex: 'created_at' para 'Data')
     const formattedResults = results.map(r => ({

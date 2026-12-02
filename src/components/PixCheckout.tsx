@@ -32,6 +32,8 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId, sess
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
+  // Incrementado em "Gerar novo PIX" para rodar de novo a geração
+  const [retryCount, setRetryCount] = useState(0);
 
   // Ref para evitar chamadas duplicadas
   const isGeneratingRef = useRef(false);
@@ -71,7 +73,8 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId, sess
         const response = await fetch('/api/generate-pix', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ amount, quizId, sessionToken, ...userInfoRef.current }),
+          // O valor é definido pelo servidor; não é enviado daqui
+          body: JSON.stringify({ quizId, sessionToken, ...userInfoRef.current }),
         });
         const data = await response.json();
         if (!response.ok) {
@@ -103,7 +106,7 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId, sess
     if (amount > 0 && quizId) {
       loadOrGeneratePix();
     }
-  }, [amount, quizId, sessionToken]);
+  }, [amount, quizId, sessionToken, retryCount]);
 
   // Timer de contagem regressiva e verificação de expiração
   useEffect(() => {
@@ -153,7 +156,7 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId, sess
         const response = await fetch('/api/check-payment', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ paymentId: pixData.paymentId })
+            body: JSON.stringify({ paymentId: pixData.paymentId, quizId })
         });
         const data = await response.json();
 
@@ -169,7 +172,7 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId, sess
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [status, pixData, onPaymentConfirmed]);
+  }, [status, pixData, onPaymentConfirmed, quizId]);
 
   const copyToClipboard = async () => {
     if (!pixData?.qrCode) return;
@@ -249,6 +252,7 @@ export function PixCheckout({ amount, onPaymentConfirmed, userInfo, quizId, sess
       setStatus('loading');
       setPixData(null);
       setTimeLeft(null);
+      setRetryCount((n) => n + 1);
     };
 
     return (

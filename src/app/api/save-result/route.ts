@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
-import { supabaseServer } from '@/lib/supabaseServerClient';
+import { db } from '@/lib/db';
 import { checkRateLimit, getClientIP } from '@/lib/rate-limiter';
 import { logger } from '@/lib/logger';
 import { validateQuizSessionToken } from '@/lib/quiz-session';
+import { getCurrentPrice } from '@/lib/payments';
 
 // Atualizando a interface para incluir os novos campos
 interface Payload {
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Sessão inválida. Reinicie o quiz.' }, { status: 401 });
     }
 
-    const sessionValidation = validateQuizSessionToken(data.sessionToken, data.id, clientIP);
+    const sessionValidation = validateQuizSessionToken(data.sessionToken, data.id);
     if (!sessionValidation.valid) {
       await logger.warn('SAVE_RESULT_INVALID_SESSION', { quizId: data.id, ip: clientIP, error: sessionValidation.error });
       return NextResponse.json({ success: false, error: sessionValidation.error }, { status: 401 });
@@ -97,36 +98,35 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Sobrenome inválido. Use entre 2 e 100 caracteres.' }, { status: 400 });
     }
 
-    // Preparando o objeto para o Supabase, incluindo os novos campos
-    const dataToInsert = {
-      quiz_id: data.id,
-      price: data.price,
-      user_info: data.userInfo,
-      qi_estimated: data.qiEstimated,
-      score_raw: data.scoreRaw,
-      category_scores: data.categoryScores,
-      question_ids: data.questionIds, // Novo campo
-      answers: data.answers,         // Novo campo
-    };
+    // Preço vigente lido do banco; o valor enviado pelo navegador é ignorado
+    const price = await getCurrentPrice();
 
-    const { error } = await supabaseServer
-      .from('results')
-      .insert([dataToInsert]);
-
-    if (error) {
-      throw error;
-    }
+    const sql = db();
+    await sql`
+      INSERT INTO results
+        (quiz_id, price, user_info, qi_estimated, score_raw, category_scores, question_ids, answers)
+      VALUES (
+        ${data.id},
+        ${price},
+        ${sql.json(data.userInfo)},
+        ${data.qiEstimated ?? null},
+        ${data.scoreRaw ?? null},
+        ${sql.json(data.categoryScores ?? {})},
+        ${data.questionIds ?? null}::text[],
+        ${data.answers ?? null}::integer[]
+      )
+    `;
 
     await logger.info('SAVE_RESULT_SUCCESS', {
       quizId: data.id,
       qiEstimated: data.qiEstimated
     }, { email: data.userInfo.email });
 
-    return NextResponse.json({ success: true, message: 'Dados salvos no Supabase com sucesso.' });
+    return NextResponse.json({ success: true, message: 'Dados salvos com sucesso.' });
 
   } catch (error) {
     const errorDetails = error instanceof Error ? error.message : String(error);
-    console.error('Erro ao salvar os dados no Supabase:', error);
+    console.error('Erro ao salvar os dados no banco:', error);
     await logger.error('SAVE_RESULT_ERROR', { error: errorDetails });
     return NextResponse.json({ success: false, error: 'Não foi possível salvar seus dados. Tente novamente.' }, { status: 500 });
   }

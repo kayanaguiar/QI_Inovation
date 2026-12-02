@@ -1,9 +1,18 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
+import { isValidAdminToken, signAdminToken, ADMIN_COOKIE } from '@/lib/auth';
 import { LogIn, Power } from 'lucide-react';
 import Dashboard from './Dashboard';
 import { checkRateLimit } from '@/lib/rate-limiter';
+
+// Compara senhas em tempo constante (via hash, para não vazar o tamanho)
+function passwordMatches(input: unknown, expected: string | undefined): boolean {
+  if (typeof input !== 'string' || !expected) return false;
+  const a = crypto.createHash('sha256').update(input).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
 
 async function loginAction(formData: FormData) {
   'use server';
@@ -28,14 +37,13 @@ async function loginAction(formData: FormData) {
 
   const password = formData.get('password');
 
-  if (password === process.env.ADMIN_PASSWORD) {
-    const sessionToken = jwt.sign({ user: 'admin' }, process.env.JWT_SECRET!, {
-      expiresIn: '8h',
-    });
+  if (passwordMatches(password, process.env.ADMIN_PASSWORD)) {
+    const sessionToken = signAdminToken();
 
-    (await cookies()).set('admin_session', sessionToken, {
+    (await cookies()).set(ADMIN_COOKIE, sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
       maxAge: 60 * 60 * 8,
       path: '/',
     });
@@ -53,7 +61,7 @@ async function logoutAction() {
     const { logger } = await import('@/lib/logger');
 
     await logger.info('ADMIN_LOGOUT', {});
-    (await cookies()).delete('admin_session');
+    (await cookies()).delete(ADMIN_COOKIE);
     redirect('/admin');
 }
 
@@ -64,18 +72,8 @@ export default async function AdminPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const cookieStore = await cookies();
-  const token = cookieStore.get('admin_session');
   const params = await searchParams;
-  let isLoggedIn = false;
-
-  if (token) {
-    try {
-      jwt.verify(token.value, process.env.JWT_SECRET!);
-      isLoggedIn = true;
-    } catch {
-      isLoggedIn = false;
-    }
-  }
+  const isLoggedIn = isValidAdminToken(cookieStore.get(ADMIN_COOKIE)?.value);
 
   // 3. LÓGICA DE EXIBIÇÃO SIMPLIFICADA
   if (isLoggedIn) {
