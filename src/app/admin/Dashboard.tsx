@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
-import { Users, UserCheck, UserX, DollarSign, Clock, TrendingUp, Percent, BrainCircuit, Star, Settings } from 'lucide-react';
+import { Users, UserCheck, UserX, DollarSign, Clock, TrendingUp, Percent, BrainCircuit, Star, Settings, CheckCircle, AlertTriangle } from 'lucide-react';
 import { CATEGORIES } from '@/lib/types';
 
 type Result = Record<string, string>;
@@ -33,6 +33,18 @@ function StatCard({ title, value, icon: Icon }: { title: string, value: string |
 function SettingsForm() {
   const [config, setConfig] = useState<Config>({ price: 0, isPromoActive: false });
   const [status, setStatus] = useState<'loading' | 'idle' | 'saving' | 'success' | 'error'>('loading');
+  // Mensagem mostrada abaixo do botão; fica visível até o próximo ajuste no formulário
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const formatBRL = (value: number) =>
+    value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  // Qualquer mudança no formulário apaga a mensagem anterior
+  const updateConfig = (changes: Partial<Config>) => {
+    setConfig((prev) => ({ ...prev, ...changes }));
+    setFeedback(null);
+    if (status === 'success' || status === 'error') setStatus('idle');
+  };
 
   // Busca a configuração atual ao carregar o componente
   useEffect(() => {
@@ -46,6 +58,7 @@ function SettingsForm() {
         setStatus('idle');
       } catch (error) {
         setStatus('error');
+        setFeedback({ type: 'error', text: 'Não foi possível carregar as configurações atuais. Recarregue a página.' });
         console.error(error);
       }
     };
@@ -54,7 +67,13 @@ function SettingsForm() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!Number.isFinite(config.price) || config.price < 0.01) {
+      setStatus('error');
+      setFeedback({ type: 'error', text: 'O preço precisa ser maior que zero.' });
+      return;
+    }
     setStatus('saving');
+    setFeedback(null);
     try {
       const response = await fetch('/api/admin/update-config', {
         method: 'POST',
@@ -66,10 +85,16 @@ function SettingsForm() {
         throw new Error(result.error || 'Falha ao salvar');
       }
       setStatus('success');
-      // Volta para o estado 'idle' após 2 segundos
-      setTimeout(() => setStatus('idle'), 2000);
+      setFeedback({
+        type: 'success',
+        text: `Salvo! Novo preço: ${formatBRL(config.price)}${config.isPromoActive ? ', com promoção ativada' : ''}. Vale para quem preencher o formulário a partir de agora.`,
+      });
     } catch (error) {
       setStatus('error');
+      setFeedback({
+        type: 'error',
+        text: `Não foi possível salvar. ${error instanceof Error ? error.message : 'Tente novamente.'}`,
+      });
       console.error(error);
     }
   };
@@ -90,9 +115,10 @@ function SettingsForm() {
           type="number"
           id="price"
           step="0.01"
-          min="0"
+          min="0.01"
+          required
           value={config.price}
-          onChange={(e) => setConfig({ ...config, price: Number(e.target.value) })}
+          onChange={(e) => updateConfig({ price: Number(e.target.value) })}
           className="w-full bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-white"
         />
       </div>
@@ -101,7 +127,7 @@ function SettingsForm() {
           type="checkbox"
           id="isPromoActive"
           checked={config.isPromoActive}
-          onChange={(e) => setConfig({ ...config, isPromoActive: e.target.checked })}
+          onChange={(e) => updateConfig({ isPromoActive: e.target.checked })}
           className="w-5 h-5 accent-[#00D1B2] rounded"
         />
         <label htmlFor="isPromoActive" className="text-[#AAB2C8] cursor-pointer">Ativar Promoção</label>
@@ -109,10 +135,24 @@ function SettingsForm() {
       <div>
         <button type="submit" disabled={status === 'saving'} className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-semibold transition-all duration-300 text-white ${status === 'saving' ? 'bg-white/20' : 'bg-gradient-to-r from-[#6C5CE7] to-[#00D1B2] hover:scale-105'}`}>
           {status === 'saving' && <div className="animate-spin w-5 h-5 border-2 border-white border-t-transparent rounded-full"></div>}
-          {status === 'success' ? 'Salvo com Sucesso!' : 'Salvar Alterações'}
+          {status === 'saving' ? 'Salvando...' : 'Salvar Alterações'}
         </button>
       </div>
-       {status === 'error' && <p className="text-red-400">Erro ao salvar. Tente novamente.</p>}
+      {feedback && (
+        <div
+          role={feedback.type === 'error' ? 'alert' : 'status'}
+          className={`flex items-start gap-3 rounded-xl border px-4 py-3 text-sm ${
+            feedback.type === 'success'
+              ? 'bg-green-500/10 border-green-500/30 text-green-300'
+              : 'bg-red-500/10 border-red-500/30 text-red-300'
+          }`}
+        >
+          {feedback.type === 'success'
+            ? <CheckCircle className="w-5 h-5 shrink-0" />
+            : <AlertTriangle className="w-5 h-5 shrink-0" />}
+          <span>{feedback.text}</span>
+        </div>
+      )}
     </form>
   );
 }

@@ -24,6 +24,16 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: false, error: 'Dados inválidos.' }, { status: 400 });
     }
 
+    // Preço zero ou negativo impediria gerar o PIX; centavos com no máximo 2 casas
+    // (com tolerância: em ponto flutuante, 4.90 * 100 = 490.00000000000006)
+    const cents = price * 100;
+    if (!Number.isFinite(price) || price < 0.01 || price > 10000 || Math.abs(cents - Math.round(cents)) > 1e-6) {
+        return NextResponse.json(
+          { success: false, error: 'Preço inválido. Use um valor entre R$ 0,01 e R$ 10.000,00, com até 2 casas decimais.' },
+          { status: 400 }
+        );
+    }
+
     // Atualiza (ou cria) a única linha (id = 1) da tabela 'config'
     await db()`
       INSERT INTO config (id, price, is_promo_active)
